@@ -43,6 +43,8 @@ const NURI = `<svg class="face" viewBox="0 0 40 40" aria-hidden="true"><path d="
 const nuri = html => `<div class="nuri">${NURI}<div class="bub">${html}</div></div>`;
 const tg = (on, a, label) => `<button class="tg ${on ? 'on' : ''}" type="button" data-a="${a}" aria-pressed="${!!on}" aria-label="${esc(label || '')}"></button>`;
 const seg = (opts, cur, a) => `<div class="seg">${opts.map(([v, t]) => `<button type="button" class="${String(v) === String(cur) ? 'on' : ''}" data-a="${a}:${v}">${esc(t)}</button>`).join('')}</div>`;
+const dishImg = (r, h, w) => `<img class="dimg" src="food/${r.k}.jpg" alt="${esc((r.ph.ai ? 'Gambar AI: ' : 'Contoh foto: ') + r.n)}" loading="lazy" style="height:${h}px;${w ? 'width:' + w + 'px;flex:none;border-radius:12px' : 'width:100%'}">`;
+const credit = r => `<div class="credit">${r.ph.ai ? 'Gambar AI · ' + esc(r.ph.au) : 'Contoh foto · ' + esc(r.ph.au) + ' · ' + esc(r.ph.li) + ' · Wikimedia Commons'}</div>`;
 const listen = txt => `<button class="chip" type="button" data-a="speak" data-t="${esc(txt)}">🔊 Dengar</button>`;
 function speak(t) { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'id-ID'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { toast('Suara tidak tersedia di peramban ini.'); } }
 let toastT; function toast(m) { const old = document.querySelector('.toast'); if (old) old.remove(); const d = document.createElement('div'); d.className = 'toast'; d.textContent = m; $('scr').appendChild(d); clearTimeout(toastT); toastT = setTimeout(() => d.remove(), 2600); }
@@ -64,9 +66,12 @@ const st = {
   s: { age: 'b18', sel: [], open: null, res: false, txt: '', txtRes: null },
   n: { chat: [] },
   f: { log: ['nasi', 'asi'] },
-  sc: { have: ['jagung', 'daun_kelor', 'telur'], age: 12, open: null },
+  sc: { ph: 'start', have: [], age: 12, open: null, photo: false },
+  rc: { age: 'all', open: null },
+  ki: { tab: 'kia', age: 10, dage: 18, given: { imm_0: 1, imm_1: 1, imm_2: 1, imm_3: 1, imm_4: 1 }, dev: {}, asi: { today: null, feeds: 7, week: ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok'] } },
+  bp: { place: '', transport: '', companion: '', helper: '', donor: '', funding: '', saved: false, bn: '', sex: 'male', bw: 3.1, bl: 49.5, born: false },
   p: { wk: 24, muac: 22.8, hb: 10.4, sys: 110, dia: 70, k: [1, 1, 1, 0, 0, 0], dang: false, ttd: 34 },
-  o: { on: true, q: [], sent: [], sheet: null },
+  o: { on: true, q: [], sent: [], sheet: null, fu: [] },
   k: { open: null, done: [], notes: {}, share: false, draft: '' },
   d: { tab: 'map', dist: null, ok: false, route: 0 },
   dr: { as: 'dokter', lvl: 'high', why: '', saved: false },
@@ -125,7 +130,7 @@ const NAME = Object.fromEntries([...DS_BASE, ...DS_NEW, DS_FEVER, ...DS_YOUNG, .
 
 const FG = DATA.groups, FOODS = Object.fromEntries(DATA.foods.map(f => [f.k, f]));
 const REC = DATA.recipes;
-const SCAN_FOODS = ['nasi', 'jagung', 'singkong', 'ubi_jalar', 'telur', 'ikan', 'ikan_teri', 'ayam', 'hati_ayam', 'tempe', 'tahu', 'kacang_hijau', 'kacang_tanah', 'daun_kelor', 'bayam', 'daun_singkong', 'wortel', 'labu', 'pisang', 'pepaya'];
+const SCAN_FOODS = ['nasi', 'jagung', 'singkong', 'ubi_jalar', 'telur', 'ikan', 'ikan_teri', 'ayam', 'hati_ayam', 'tempe', 'tahu', 'kacang_hijau', 'kacang_tanah', 'daun_kelor', 'bayam', 'daun_singkong', 'wortel', 'labu', 'pisang', 'pepaya', 'mangga', 'susu'];
 
 const KASES = [
   { id: 'budi', n: 'Budi Fanggidae', v: 'Baumata', lv: 'emergency', why: 'Ada tanda bahaya: napas cepat atau sesak', act: ['Pastikan anak sudah dibawa ke Puskesmas', 'Hubungi keluarga hari ini'] },
@@ -389,20 +394,138 @@ const STOPS = [
   upd() { const t = $('f-tip'); if (t) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { tick('f_tip'); io.disconnect(); } }, { root: $('app') }); io.observe(t); } }
 },
 /* 10 */ { id: 'scan', grp: 'Family', tab: 'ibu:2', at: 'NutriScan', who: 'Mother',
-  title: 'NutriScan: cook from what is in the kitchen', lead: 'A mother picks what she has at home and the app suggests dishes that fit the child’s age, using cheap local foods, with short steps. Recipes that need nothing extra come first.',
-  tasks: [['sc_pick', 'Pick at least four ingredients you have'], ['sc_open', 'Open a suggested recipe'], ['sc_age', 'Change the age to 6 months and see the dishes change']],
-  hood: '<p>28 recipes from everyday foods, six of them NTT dishes such as catemak jagung and sup ikan kelor. Each recipe has a minimum age; suggestions rank by how many of its foods are already at home.</p><p>The real NutriScan also accepts a photo and recognises the ingredients with AI; the pilot survey found two photos that were misread. This tour uses the picker only.</p>',
-  ask: '<strong>Are the prices real?</strong>No. Prices are estimates; the thesis recommends checking them in local markets before field use.',
-  shots: ['scan'],
-  render() { const s = st.sc; const ok = REC.filter(r => r.a <= s.age).map(r => ({ r, hit: r.f.filter(x => s.have.includes(x)).length })).filter(o => o.hit).sort((a, b) => (b.hit / b.r.f.length) - (a.hit / a.r.f.length) || a.r.m - b.r.m).slice(0, 4);
-    const op = s.open && REC.find(r => r.k === s.open);
-    return `<div class="c"><h5>Umur anak</h5>${seg([[6, '6 bln'], [9, '9 bln'], [12, '1 th'], [24, '2 th']], s.age, 'age')}<h5>Bahan di rumah</h5>${SCAN_FOODS.map(k => `<button class="chip ${s.have.includes(k) ? 'on' : ''}" type="button" data-a="have:${k}">${esc(FOODS[k].n.split(' / ')[0])}</button>`).join('')}</div>
-    <div class="c"><h5>Bisa dimasak sekarang</h5>${ok.length ? ok.map(({ r, hit }) => `<button class="list it" type="button" data-a="open:${r.k}" style="display:flex;width:100%;text-align:left;border:0;background:${s.open === r.k ? '#f1eeff' : '#fff'};border-radius:14px;padding:10px;margin:0 0 6px;box-shadow:inset 0 0 0 1.5px #e7e4f3"><span><b>${esc(r.n)}</b><br><span class="mut">${r.m} menit · ${hit}/${r.f.length} bahan ada${hit < r.f.length ? ' · kurang: ' + esc(r.f.filter(x => !s.have.includes(x)).map(x => FOODS[x] ? FOODS[x].n.split(' / ')[0] : x).join(', ')) : ''}</span></span><span style="flex:none;color:#5b4cdb">›</span></button>`).join('') : '<p class="mut">Pilih bahan untuk melihat resep.</p>'}</div>
-    ${op ? `<div class="c" id="sc-open"><h5>${esc(op.n)}</h5><b style="font-size:13px">Bahan</b><ul style="margin:4px 0 8px;padding-left:18px;font-size:14px">${op.ing.map(i => `<li>${esc(i)}</li>`).join('')}</ul><b style="font-size:13px">Cara</b><ol style="margin:4px 0 0;padding-left:18px;font-size:14px">${op.st.map(i => `<li>${esc(i)}</li>`).join('')}</ol>${listen(op.n + '. ' + op.st.join(' '))}</div>` : ''}`; },
-  act(a, v) { const s = st.sc; if (a === 'have') { s.have = s.have.includes(v) ? s.have.filter(x => x !== v) : [...s.have, v]; if (s.have.length >= 4) tick('sc_pick'); R(); }
-    if (a === 'age') { s.age = +v; s.open = null; if (+v === 6) tick('sc_age'); R(); } if (a === 'open') { s.open = v; tick('sc_open'); R(); const e = $('sc-open'); if (e) $('app').scrollTop = e.offsetTop - $('app').offsetTop - 8; } }
+  title: 'NutriScan: from a photo of the kitchen to the best dish', lead: 'A mother takes a photo of the food she has at home. Nuri lists the foods it sees, she checks them, and the app picks the most nutritious easy dish for her child’s age, with what little she still needs to buy, its price, and the recipe with a picture of the dish. She can also skip the photo and pick the foods herself.',
+  tasks: [['sc_photo', 'Tap “Ambil foto” and check the foods Nuri saw'], ['sc_best', 'Find the best dish and see what still needs buying, with prices'], ['sc_open', 'Open the recipe: dish picture, credit, ingredients and steps'], ['sc_log', 'Log the cooked dish as Budi’s meal'], ['sc_age', 'Change the age to 6 months and see the dishes change']],
+  hood: '<p>The ranking is the app’s own (backend/app/ai/kitchen.py), ported line for line and checked against it on 300 random kitchens: foods already at home count most, then nutrition for the child’s age, then a low extra cost and a short cooking time. Prices are estimates for NTT markets and kiosks.</p><p>In the real app the photo is read by an AI model, which needs a paid key. In this tour the photo is simulated: Nuri “sees” egg, spinach, rice and carrot. The pilot survey found two real photos that were misread, which is why the mother always checks the list before searching.</p>',
+  ask: '<strong>Are the prices real?</strong>No. They are estimates of one child portion at village markets, rounded to Rp 500; the thesis recommends checking them in local markets before field use.',
+  shots: ['scan', 'nutriscan_recipes'],
+  PHOTO: ['telur', 'bayam', 'nasi', 'wortel'], EMO: { telur: '🥚', bayam: '🥬', nasi: '🍚', wortel: '🥕' },
+  res() { const s = st.sc; return kitchenResult(s.have, s.age); },
+  render() {
+    const s = st.sc, KF = DATA.kitchen.kf, nm = k => KF[k] ? KF[k].n.split(' / ')[0] : k;
+    const head = (n, t) => `<div class="mut" style="font-weight:800;color:#5b4cdb;margin:0 0 6px">Langkah ${n} dari 3 · ${esc(t)}</div>`;
+    const ageSeg = `<h5>Umur anak</h5>${seg([[6, '6 bln'], [9, '9 bln'], [12, '1 th'], [24, '2 th']], s.age, 'age')}`;
+    if (s.ph === 'start') return `${nuri('Foto bahan makanan di dapur, Nuri bantu pilih menu paling bergizi untuk Budi.')}
+      <button class="scanbig" type="button" data-a="cam"><span>📷</span><b>Ambil foto</b><i>untuk Budi</i></button>
+      <button class="ab ghost" type="button" data-a="cam">🖼️ Pilih dari galeri</button>
+      <button class="ab ghost" type="button" data-a="pick" style="box-shadow:none">Tanpa foto, pilih bahan sendiri ›</button>
+      <div class="c" style="margin-top:12px">${ageSeg}<p class="mut" style="margin:0">Cara kerjanya: 1 foto bahan · 2 cek bahan · 3 masak menu terbaik.</p></div>`;
+    if (s.ph === 'scan') return `<div class="kit">${this.PHOTO.map(k => `<span>${this.EMO[k]}</span>`).join('')}<div class="scanline"></div></div>${nuri('<b>Nuri sedang melihat…</b>')}`;
+    if (s.ph === 'check') return `${head(1, 'Cek bahan')}${s.photo ? `<div class="kit sm">${this.PHOTO.map(k => `<span>${this.EMO[k]}</span>`).join('')}</div>${nuri(`Nuri melihat <b>${this.PHOTO.length} bahan</b>. Cek dulu ya: ketuk untuk menambah atau menghapus.`)}` : nuri('Pilih bahan yang ada di dapur.')}
+      <div class="c">${ageSeg}<h5>Bahan di rumah</h5>${SCAN_FOODS.map(k => `<button class="chip ${s.have.includes(k) ? 'on' : ''}" type="button" data-a="have:${k}">${esc(nm(k))}</button>`).join('')}
+      <button class="ab" type="button" data-a="find" ${s.have.length ? '' : 'disabled'}>✨ Cari menu terbaik untuk Budi</button></div>
+      <p class="mut">Di tur ini foto disimulasikan. Di aplikasi, AI membaca foto; ibu selalu bisa mengubah daftarnya.</p>`;
+    const o = this.res();
+    if (s.ph === 'results') {
+      if (!o.best) return `${head(2, 'Menu terbaik')}<div class="c">${ageSeg}</div>${nuri(esc(o.ageNote))}<button class="ab ghost" type="button" data-a="back">‹ Ganti bahan</button>`;
+      const b = o.best, r = b.r;
+      return `${head(2, 'Menu terbaik untuk Budi')}<div class="c">${ageSeg}</div>
+      <div class="c" id="sc-best" style="padding:0;overflow:hidden">${dishImg(r, 170, 0)}<div style="padding:12px 14px 14px">
+        <span class="pill p-low">Paling cocok</span><h4 style="margin:6px 0 2px;font-size:19px">${esc(r.n)}</h4>
+        <div class="mut">⏱ ${r.m} menit · ${esc(r.cl)}</div>
+        ${b.benefits.length ? `<b style="font-size:13px;display:block;margin-top:10px">Kenapa bagus</b><ul class="ul">${b.benefits.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${b.highlights.length ? `<div style="margin-top:6px">${b.highlights.map(x => `<span class="hl">${esc(x)}</span>`).join('')}</div>` : ''}
+        ${b.have.length ? `<div style="margin-top:10px;font-size:14px"><b>Sudah ada:</b> ${b.have.map(x => '✓ ' + esc(x.name.split(' / ')[0])).join(' · ')}</div>` : ''}
+        <div id="sc-buy" style="margin-top:8px">${b.need.length ? `<b style="font-size:14px">Perlu beli</b>${b.need.map(x => `<div class="sw"><span>${esc(x.name.split(' / ')[0])}<br><span class="mut">${esc(x.where)}</span></span><b>${x.price ? 'Rp ' + x.price.toLocaleString('id-ID') : 'gratis'}</b></div>`).join('')}<div class="sw"><b>Belanja tambahan</b><b style="color:#5b4cdb">Rp ${b.needCost.toLocaleString('id-ID')}</b></div>` : '<div class="pill p-low">Semua bahan sudah ada 🎉</div>'}</div>
+        <button class="ab" type="button" data-a="open:${r.k}">Lihat resep</button></div></div>
+      ${o.others.length ? `<div class="c"><h5>Pilihan lain</h5>${o.others.map(c => `<button class="dish" type="button" data-a="open:${c.r.k}">${dishImg(c.r, 58, 58)}<span><b>${esc(c.r.n)}</b><br><span class="mut">${c.r.m} menit · ${c.need.length ? 'beli ' + c.need.length + ' bahan · Rp ' + c.needCost.toLocaleString('id-ID') : 'semua bahan ada'}</span></span><span style="color:#5b4cdb">›</span></button>`).join('')}</div>` : ''}
+      ${o.swaps.length ? nuri('<b>Tips hemat:</b> ' + o.swaps.map(x => esc(x.text)).join(' ')) : ''}
+      <p class="mut">${esc(o.priceNote)}</p><button class="ab ghost" type="button" data-a="back">‹ Ganti bahan</button>`;
+    }
+    const r = REC.find(x => x.k === s.open);
+    if (s.ph === 'cook' && r) return `${head(3, 'Masak')}<div class="c" style="padding:0;overflow:hidden">${dishImg(r, 190, 0)}<div style="padding:4px 14px 14px">${credit(r)}
+      <h4 style="margin:8px 0 2px;font-size:19px">${esc(r.n)}</h4><div class="mut">⏱ ${r.m} menit · mulai ${r.a} bulan · ${esc(r.cl)}</div>
+      <b style="font-size:13px;display:block;margin-top:10px">Bahan</b><ul class="ul">${r.ing.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+      <b style="font-size:13px">Cara</b><ol class="ul">${r.st.map(i => `<li>${esc(i)}</li>`).join('')}</ol>${listen(r.n + '. ' + r.st.join(' '))}
+      <button class="ab mint" type="button" data-a="log">✓ Sudah dimasak, catat makan</button></div></div>
+      <button class="ab ghost" type="button" data-a="toRes">‹ Kembali ke menu</button>`;
+    if (s.ph === 'done' && r) return `<div class="c" style="text-align:center;padding:24px 16px"><div style="font-size:54px">🎉</div><h4 style="margin:6px 0;font-size:24px">Hebat!</h4>
+      <p style="margin:0 0 6px">Makan Budi tercatat: <b>${esc(r.n)}</b>.</p><p class="mut" style="margin:0">Kelompok makanannya ikut dihitung ke target 5 dari 8 kelompok sehari di Catatan makan.</p></div>
+      <button class="ab" type="button" data-a="again">📸 Scan lagi</button>`;
+    return '';
+  },
+  act(a, v) {
+    const s = st.sc;
+    if (a === 'cam') { s.ph = 'scan'; s.photo = true; R(); clearTimeout(this.tm); this.tm = setTimeout(() => { if (STOPS[cur].id !== 'scan' || s.ph !== 'scan') return; s.have = [...this.PHOTO]; s.ph = 'check'; tick('sc_photo'); R(); }, 1300); }
+    if (a === 'pick') { s.ph = 'check'; s.photo = false; R(); }
+    if (a === 'have') { s.have = s.have.includes(v) ? s.have.filter(x => x !== v) : [...s.have, v]; R(); }
+    if (a === 'age') { s.age = +v; if (+v === 6) tick('sc_age'); R(); }
+    if (a === 'find') { s.ph = 'results'; tick('sc_best'); R(); $('app').scrollTop = 0; }
+    if (a === 'open') { s.open = v; s.ph = 'cook'; tick('sc_open'); R(); $('app').scrollTop = 0; }
+    if (a === 'toRes') { s.ph = 'results'; R(); }
+    if (a === 'back') { s.ph = 'check'; R(); }
+    if (a === 'log') { s.ph = 'done'; tick('sc_log'); R(); $('app').scrollTop = 0; }
+    if (a === 'again') { s.ph = 'start'; s.have = []; s.open = null; R(); }
+  },
+  leave() { clearTimeout(this.tm); if (st.sc.ph === 'scan') st.sc.ph = 'start'; }
 },
-/* 11 */ { id: 'preg', grp: 'Pregnancy', tab: 'ibu:0', at: 'Kehamilan Bunda', who: 'Pregnant mother and Kader',
+/* 11 */ { id: 'recipes', grp: 'Family', tab: 'ibu:0', at: 'Resep bahan lokal', who: 'Mother',
+  title: '40 local recipes, each with a picture', lead: 'Every NutriScan dish is also in a recipe book the mother can browse by her child’s age. Each recipe uses everyday NTT foods and household measures, and each has a picture of the dish so she knows what she is aiming for.',
+  tasks: [['rc_age', 'Show only the dishes from 9 months'], ['rc_open', 'Open a recipe and read whose photo it is'], ['rc_ai', 'Open a dish with an AI picture, labelled “Gambar AI”']],
+  hood: '<p>34 pictures are example photos of similar dishes from Wikimedia Commons under free licences (CC0, public domain, CC BY, CC BY-SA), each shown with its author and licence. 6 are realistic AI-generated pictures, labelled “Gambar AI”. They show a similar dish, not the exact recipe, so each one is labelled. Every picture is listed in docs/FOOD_PHOTO_CREDITS.md in the app repository.</p><p>Textures suit the age from 6 months, with little salt and no added sugar for babies.</p>',
+  ask: '<strong>Why not photograph the real dishes?</strong>That is planned for the field pilot with Kaders in NTT. Until then the pictures are labelled as examples.',
+  shots: ['nutriscan_recipes'],
+  render() {
+    const s = st.rc, r = s.open && REC.find(x => x.k === s.open);
+    if (r) return `<button class="ab ghost" type="button" data-a="close" style="margin:0 0 10px">‹ Semua resep</button><div class="c" style="padding:0;overflow:hidden" id="rc-open">${dishImg(r, 190, 0)}<div style="padding:4px 14px 14px">${credit(r)}
+      <h4 style="margin:8px 0 2px;font-size:19px">${esc(r.n)}</h4><div class="mut">⏱ ${r.m} menit · mulai ${r.a} bulan · ${esc(r.cl)} · ${r.ml === 'snack' ? 'selingan' : 'makan utama'}</div>
+      ${r.tg.length ? `<div style="margin-top:8px">${r.tg.map(x => `<span class="hl">${esc(x)}</span>`).join('')}</div>` : ''}
+      <b style="font-size:13px;display:block;margin-top:10px">Bahan</b><ul class="ul">${r.ing.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+      <b style="font-size:13px">Cara</b><ol class="ul">${r.st.map(i => `<li>${esc(i)}</li>`).join('')}</ol>${listen(r.n + '. ' + r.st.join(' '))}</div></div>`;
+    const list = REC.filter(x => s.age === 'all' || x.a === +s.age);
+    return `<div class="c"><h5>Mulai umur</h5>${seg([['all', 'Semua'], [6, '6 bln'], [8, '8 bln'], [9, '9 bln'], [12, '1 th']], s.age, 'age')}<p class="mut" style="margin:0">${list.length} resep · bahan lokal, takaran rumah tangga</p></div>
+      <div class="rgrid">${list.map(x => `<button type="button" data-a="open:${x.k}">${dishImg(x, 96, 0)}<b>${esc(x.n)}</b><span class="mut">${x.m} menit${x.ph.ai ? ' · Gambar AI' : ''}</span></button>`).join('')}</div>`;
+  },
+  act(a, v) { const s = st.rc;
+    if (a === 'age') { s.age = v === 'all' ? 'all' : +v; if (+v === 9) tick('rc_age'); R(); }
+    if (a === 'open') { s.open = v; tick('rc_open'); if (REC.find(x => x.k === v).ph.ai) tick('rc_ai'); R(); $('app').scrollTop = 0; }
+    if (a === 'close') { s.open = null; R(); } }
+},
+/* 12 */ { id: 'kia', grp: 'Family', tab: 'ibu:0', at: 'Buku KIA digital', who: 'Mother',
+  title: 'Buku KIA: immunisation, development and breastfeeding', lead: 'The paper Buku KIA, on the phone. Each immunisation, vitamin A capsule and deworming dose has its date and status, with one action. A simple milestone checklist per area comes with play ideas for the week, and for babies under 6 months a daily tick tracks exclusive breastfeeding.',
+  tasks: [['ki_mark', 'Mark a due immunisation as given'], ['ki_dev', 'Answer every milestone in one area'], ['ki_asi', 'Log today for a 3-month-old breastfed baby']],
+  hood: '<p>The schedule follows the Buku KIA 2020 (rev. 2023): HB0 at birth to Campak-Rubela 2 at 18 months, a blue vitamin A capsule at 6–11 months then a red one every 6 months, and deworming every 6 months from 12 months. An item is due in its window and overdue after it.</p><p>The development checklist is not a diagnostic test. If a skill is not there yet, the app suggests play and the KPSP check at the posyandu.</p>',
+  ask: '<strong>Does it replace the paper book?</strong>No. The Buku KIA stays the family’s record; the app reminds and explains.',
+  shots: [],
+  render() {
+    const s = st.ki, K = DATA.kia, D = DATA.dev;
+    const tabs = seg([['kia', 'Jadwal KIA'], ['dev', 'Perkembangan'], ['asi', 'ASI eksklusif']], s.tab, 'tab');
+    if (s.tab === 'kia') {
+      const age = s.age, row = (it, end, label, sub) => { const stt = s.given[it.key] ? 'done' : age >= end ? 'overdue' : age >= it.age ? 'due' : 'upcoming';
+        const P = { done: ['p-low', 'Sudah'], due: ['p-med', 'Saatnya'], overdue: ['p-high', 'Terlambat'], upcoming: ['p-unk', 'Nanti'] }[stt];
+        return `<div class="sw"><span><b>${esc(label)}</b><br><span class="mut">${esc(sub)}</span></span><span style="text-align:right"><span class="pill ${P[0]}">${P[1]}</span>${stt === 'due' || stt === 'overdue' ? `<br><button class="chip" type="button" data-a="give:${it.key}" style="margin:6px 0 0">Tandai sudah</button>` : ''}</span></div>`; };
+      const imm = K.imm.map((it, i) => row(it, i + 1 < K.imm.length ? K.imm[i + 1].age : it.age + 2, `Umur ${it.age} bln`, it.vaccines.join(', ')));
+      const vita = K.vita.filter(it => it.age <= age + 6).map(it => row(it, it.age + 6, `Vitamin A · ${it.age} bln`, it.dose === 'biru' ? 'kapsul biru' : 'kapsul merah'));
+      const worm = K.worm.filter(it => it.age <= age + 6).map(it => row(it, it.age + 6, `Obat cacing · ${it.age} bln`, 'setiap 6 bulan'));
+      return `${tabs}<div class="c"><h5>Umur anak</h5>${seg([[3, '3 bln'], [10, '10 bln'], [19, '19 bln']], age, 'kage')}</div>
+        <div class="c" id="ki-imm"><h5>Imunisasi</h5>${imm.join('')}</div>${vita.length || worm.length ? `<div class="c"><h5>Vitamin A dan obat cacing</h5>${vita.join('')}${worm.join('')}</div>` : ''}<p class="mut">${esc(K.src)}</p>`;
+    }
+    if (s.tab === 'dev') {
+      const band = [...new Set(D.ms.map(m => m[0]))].filter(b => b <= s.dage).pop();
+      const acts = D.act.filter(([a]) => a <= s.dage).pop()[1];
+      return `${tabs}<div class="c"><h5>Umur anak</h5>${seg([[9, '9 bln'], [18, '18 bln'], [36, '3 th']], s.dage, 'dage')}<p class="mut" style="margin:0">Tahapan sederhana untuk umur ${band} bulan.</p></div>
+        ${Object.entries(D.dom).map(([dk, [lab, emo]]) => { const items = D.ms.filter(m => m[0] === band && m[1] === dk); const ans = items.map(m => s.dev[m[2]]);
+          const stt = ans.every(x => x == null) ? ['p-unk', 'Belum diisi'] : ans.every(x => x === true) ? ['p-low', 'Sesuai umur'] : ans.some(x => x === false) ? ['p-med', 'Ajak main setiap hari'] : ['p-unk', 'Belum lengkap'];
+          return `<div class="c" id="ki-${dk}"><div class="row" style="justify-content:space-between"><h5 style="margin:0;flex:none">${emo} ${esc(lab)}</h5><span class="pill ${stt[0]}" style="flex:none">${stt[1]}</span></div>${items.map(m => `<div style="margin-top:8px;font-size:14px">${esc(m[3])}<div class="row" style="margin-top:4px"><button class="chip ${s.dev[m[2]] === true ? 'on' : ''}" type="button" data-a="ms:${m[2]}:1">Ya, sudah bisa</button><button class="chip ${s.dev[m[2]] === false ? 'on' : ''}" type="button" data-a="ms:${m[2]}:0">Belum</button></div></div>`).join('')}</div>`; }).join('')}
+        <div class="c"><h5>Aktivitas minggu ini</h5>${acts.map(([e, t]) => `<div class="sw"><span>${e} ${esc(t)}</span></div>`).join('')}</div><p class="mut">${esc(D.note)}</p>`;
+    }
+    const a = s.asi, until = new Date(); until.setDate(until.getDate() + Math.round((6 - 3) * 30.44));
+    return `${tabs}${nuri('ASI saja sampai 6 bulan. Tanpa air, madu atau susu formula.')}
+      <div class="c" id="ki-asi"><h5>Adik Lia, 3 bulan · hari ini</h5><div class="row"><button class="chip ${a.today === 'only' ? 'on' : ''}" type="button" data-a="asi:only">Hanya ASI hari ini</button><button class="chip ${a.today === 'other' ? 'on' : ''}" type="button" data-a="asi:other">Ada selain ASI</button></div>
+      ${a.today === 'other' ? `<div class="danger" style="margin-top:8px"><b>Belum eksklusif.</b> Kembali ke ASI saja. Kader siap membantu.</div>` : ''}
+      <h5 style="margin-top:10px">Menyusu hari ini</h5><div class="row" style="justify-content:flex-start;gap:12px"><button class="chip" type="button" data-a="feed:-1" style="flex:none">−</button><b style="flex:none;font-size:22px">${a.feeds}</b><button class="chip" type="button" data-a="feed:1" style="flex:none">+</button></div><p class="mut" style="margin:4px 0 0">8–12 kali sehari, siang dan malam.</p></div>
+      <div class="c"><h5>7 hari terakhir</h5><div class="days">${a.week.map((d, i) => `<i class="${d}">${['S', 'S', 'R', 'K', 'J', 'S', 'M'][i]}</i>`).join('')}<i class="${a.today === 'only' ? 'ok' : a.today === 'other' ? 'no' : ''}">Ini</i></div><p class="mut" style="margin:8px 0 0">Eksklusif sampai ${until.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
+      <p class="mut">ASI eksklusif 6 bulan · Buku KIA, Kemenkes RI</p>`;
+  },
+  act(a, v) { const s = st.ki;
+    if (a === 'tab') { s.tab = v; R(); } if (a === 'kage') { s.age = +v; R(); } if (a === 'dage') { s.dage = +v; R(); }
+    if (a === 'give') { s.given[v] = 1; tick('ki_mark'); R(); toast('Dicatat di Buku KIA digital.'); }
+    if (a === 'ms') { const [k, y] = v.split(':'); s.dev[k] = y === '1'; const band = [...new Set(DATA.dev.ms.map(m => m[0]))].filter(b => b <= s.dage).pop();
+      if (Object.keys(DATA.dev.dom).some(dk => DATA.dev.ms.filter(m => m[0] === band && m[1] === dk).every(m => s.dev[m[2]] != null))) tick('ki_dev'); R(); }
+    if (a === 'asi') { s.asi.today = v; tick('ki_asi'); R(); }
+    if (a === 'feed') { s.asi.feeds = Math.max(0, s.asi.feeds + +v); R(); } }
+},
+/* 13 */ { id: 'preg', grp: 'Pregnancy', tab: 'ibu:0', at: 'Kehamilan Bunda', who: 'Pregnant mother and Kader',
   title: 'Pregnancy care: KEK, anaemia and K1–K6', lead: 'Mothers are part of the same system. A thin arm (MUAC under 23.5 cm, KEK) or haemoglobin under 11 g/dL raises her level; both together make her high priority. Missed antenatal visits raise it further, and the right supplies are prepared.',
   tasks: [['p_kek', 'Set MUAC below 23.5 cm to flag KEK'], ['p_high', 'Combine KEK with Hb below 11 to reach “Risiko tinggi”'], ['p_ok', 'Bring both back to normal and tick the due K visits'], ['p_ttd', 'Log iron tablets toward 90']],
   hood: '<p>KEK: MUAC &lt; 23.5 cm. Anaemia: Hb &lt; 11 g/dL, severe &lt; 7. High: KEK with anaemia, severe anaemia, BP ≥ 140/90 or a danger sign in the last 3 days. Each missed K visit raises the level one step (two at most). Without MUAC or Hb the status is “Belum dicek”, never healthy.</p><p>The K1–K6 due weeks here are simplified for the tour. In NTT 28.0% of pregnant women had KEK in SKI 2023, against 16.9% nationally.</p>',
@@ -418,24 +541,59 @@ const STOPS = [
     $('p-out').innerHTML = `<div class="row" style="justify-content:space-between"><h5 style="margin:0">Status Bunda</h5><span style="flex:none">${unk ? pill('unknown') : `<span class="pill ${o.lab[0]}">${o.lab[1]}</span>`}</span></div><p style="margin:6px 0;font-size:14px">${o.reasons.length ? esc(o.reasons.join(' · ')) : 'Tidak ada masalah tercatat.'}</p>${o.sup.length ? `<h5>Disiapkan di loker</h5>${o.sup.map(s => `<div class="sw"><span>${esc(s)}</span><span class="pill p-unk">perlu persetujuan</span></div>`).join('')}` : ''}${o.lvl >= 2 ? '<p class="mut" style="margin:6px 0 0">Kader dan petugas diberi tahu. Kunjungan berikutnya dijadwalkan.</p>' : ''}`; },
   act(a, v) { const p = st.p; if (a === 'k') { p.k[+v] = p.k[+v] ? 0 : 1; R(); } if (a === 'dang') { p.dang = !p.dang; R(); } if (a === 'ttd') { p.ttd = Math.min(90, p.ttd + 1); tick('p_ttd'); R(); } }
 },
-/* 12 */ { id: 'offline', grp: 'Pregnancy', tab: 'ibu:0', at: 'Lapor tanda bahaya', who: 'Pregnant mother',
-  title: 'Danger report with no signal', lead: 'Rural NTT often has no signal. A danger sign can still be reported: the call buttons come first, the report waits on the phone, and it goes to the Kader and Puskesmas the moment the signal returns.',
-  tasks: [['o_off', 'Turn the signal off'], ['o_rep', 'Report a pregnancy danger sign while offline'], ['o_sync', 'Turn the signal back on and watch the report send']],
+/* 14 */ { id: 'birth', grp: 'Pregnancy', tab: 'ibu:0', at: 'Rencana persalinan', who: 'Pregnant mother',
+  title: 'Birth plan, then the baby’s own record', lead: 'Late in pregnancy the mother writes down where she will give birth, how she will get there, who comes with her, a possible blood donor and how it will be paid for. When the baby is born she records the birth, and the app creates the child’s profile from the birth weight and length, so growth tracking starts on day one.',
+  tasks: [['bp_plan', 'Choose where she will give birth and how she will get there, then save'], ['bp_born', 'Record the birth and see the child’s profile created'], ['bp_lbw', 'Enter a birth weight under 2.5 kg and see it flagged']],
+  hood: '<p>The birth plan has the fields of the Buku KIA birth preparation (P4K): place, transport, companion, birth attendant, blood donor and funding (JKN).</p><p>Recording the birth creates the child with the birth weight and length scored against the WHO standards at day 0. Low birth weight (under 2.5 kg) is also an input to the stunting risk model.</p>',
+  ask: '<strong>Why ask about a blood donor?</strong>Bleeding after birth is a leading cause of maternal death; naming a donor of the right blood group in advance saves time in an emergency.',
+  shots: [],
+  render() {
+    const b = st.bp, sel = (k, lab, opts) => `<label class="fld">${esc(lab)}<select data-f="${k}"><option value="">Pilih…</option>${opts.map(o => `<option ${b[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+    const inp = (k, lab, ph) => `<label class="fld">${esc(lab)}<input data-f="${k}" value="${esc(b[k])}" placeholder="${esc(ph)}"></label>`;
+    let born = '';
+    if (b.born) { const z = zscores(b.sex, 0, b.bw, b.bl, 'lying'), lbw = b.bw < 2.5;
+      born = `<div class="c" id="bp-child"><div class="pill p-low">Profil anak sudah dibuat</div><h4 style="margin:8px 0 2px;font-size:19px">${esc(b.bn || 'Bayi Maria')}</h4><div class="mut">Lahir hari ini · ${b.sex === 'male' ? 'laki-laki' : 'perempuan'} · ${esc(b.place || 'tempat bersalin belum diisi')}</div>
+        <dl class="kv" style="margin-top:10px"><dt>Berat lahir</dt><dd>${r1(b.bw)} kg ${lbw ? '<span class="pill p-high">BBLR</span>' : ''}</dd><dt>Panjang lahir</dt><dd>${r1(b.bl)} cm</dd><dt>BB/U (WAZ)</dt><dd>${r2(z.waz)}</dd><dt>PB/U (HAZ)</dt><dd>${r2(z.haz)}</dd></dl>
+        ${lbw ? `<div class="danger" style="margin:10px 0 0"><b>Berat lahir rendah (di bawah 2,5 kg).</b> Susui sesering mungkin dan jaga bayi tetap hangat (metode kanguru).</div>` : '<p class="mut" style="margin:8px 0 0">Penimbangan pertama di Posyandu bulan depan. Masa nifas dimulai.</p>'}</div>`; }
+    return `${nuri('Siapkan dari sekarang, supaya siap saat waktunya 🏥')}
+      <div class="c" id="bp-plan"><h5>Rencana persalinan · usia kehamilan 36 minggu</h5>${sel('place', 'Tempat bersalin', ['Puskesmas Oesapa', 'RSUD Kupang', 'Bidan desa'])}${sel('transport', 'Transportasi', ['Ambulans desa', 'Ojek', 'Mobil tetangga'])}
+      ${inp('companion', 'Pendamping', 'mis. suami, ibu, saudara')}${sel('helper', 'Penolong persalinan', ['Bidan', 'Dokter'])}${inp('donor', 'Calon pendonor darah', 'Nama dan golongan darah')}${sel('funding', 'Biaya / JKN', ['JKN-KIS', 'Tabungan ibu bersalin', 'Biaya sendiri'])}
+      <button class="ab" type="button" data-a="save" ${b.place && b.transport ? '' : 'disabled'}>Simpan rencana</button>${b.saved ? '<p class="mut" style="margin:8px 0 0">✓ Rencana tersimpan.</p>' : ''}</div>
+      <div class="c" id="bp-birth"><h5>Bayi lahir</h5>${inp('bn', 'Nama bayi', 'mis. Yosef')}${seg([['male', 'Laki-laki'], ['female', 'Perempuan']], b.sex, 'sex')}
+      <div class="row"><label class="fld">Berat lahir (kg)<input id="bp-bw" type="number" step="0.1" min="1" max="5.5" value="${b.bw}"></label><label class="fld">Panjang lahir (cm)<input id="bp-bl" type="number" step="0.5" min="40" max="58" value="${b.bl}"></label></div>
+      <button class="ab" type="button" data-a="born">Simpan kelahiran</button></div>${born}`;
+  },
+  upd() { const b = st.bp;
+    $('app').querySelectorAll('[data-f]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => { b[el.dataset.f] = el.value; if (el.tagName === 'SELECT') R(); }));
+    const num = (id, k) => { const el = $(id); if (el) el.addEventListener('change', () => { const x = parseFloat(el.value); if (x > 0) { b[k] = x; if (b.born) { if (k === 'bw' && x < 2.5) tick('bp_lbw'); R(); } } }); };
+    num('bp-bw', 'bw'); num('bp-bl', 'bl'); },
+  act(a, v) { const b = st.bp;
+    if (a === 'save') { b.saved = true; tick('bp_plan'); R(); }
+    if (a === 'sex') { b.sex = v; R(); }
+    if (a === 'born') { b.bw = parseFloat($('bp-bw').value) || b.bw; b.bl = parseFloat($('bp-bl').value) || b.bl; b.born = true; tick('bp_born'); if (b.bw < 2.5) tick('bp_lbw'); R(); const e = $('bp-child'); if (e) $('app').scrollTop = e.offsetTop - $('app').offsetTop - 8; } }
+},
+/* 15 */ { id: 'offline', grp: 'Pregnancy', tab: 'ibu:0', at: 'Lapor tanda bahaya', who: 'Pregnant mother and Kader',
+  title: 'Danger report with no signal, then the Kader’s follow-up', lead: 'Rural NTT often has no signal. A danger sign can still be reported: the call buttons come first, the report waits on the phone, and it goes to the Kader and Puskesmas the moment the signal returns. On the Kader’s phone the alert stays open until she has contacted the mother and recorded what happened.',
+  tasks: [['o_off', 'Turn the signal off'], ['o_rep', 'Report a pregnancy danger sign while offline'], ['o_sync', 'Turn the signal back on and watch the report send'], ['o_kader', 'As Kader Martha, mark the mother contacted and record the outcome']],
   hood: '<p>Danger reports are saved on the phone (offline queue) and synced in order when the connection returns. The warning screen never waits for the network.</p><p>Pregnancy danger signs follow the Buku KIA: bleeding, waters breaking, swelling with headache, convulsions, high fever, baby moving less, constant vomiting, shortness of breath.</p>',
   ask: '<strong>What if she never gets signal again?</strong>The call and directions buttons work without the app’s server, and the next Kader visit syncs the phone.',
   shots: ['offline'],
+  OUT: { went_to_facility: 'Sudah ke Puskesmas/bidan', advised_home: 'Cukup dipantau di rumah', not_reached: 'Tidak bisa dihubungi' },
   PS: ['Perdarahan dari jalan lahir', 'Air ketuban pecah', 'Bengkak disertai sakit kepala', 'Kejang', 'Demam tinggi', 'Gerakan bayi berkurang', 'Muntah terus', 'Sesak napas'],
   render() { const o = st.o; return `<div class="c"><div class="sw"><span><b>Sinyal HP</b><br><span class="mut">${o.on ? 'Terhubung' : 'Tidak ada sinyal'}</span></span>${tg(o.on, 'sig', 'Sinyal HP')}</div></div>
     <div class="danger"><h5>Tanda bahaya kehamilan</h5>${this.PS.map((t, i) => `<button class="tile" type="button" data-a="rep:${i}">${esc(t)}</button>`).join('')}</div>
     <div class="c"><h5>Sinkronisasi</h5>${o.q.map(r => `<div class="sw"><span>${esc(r.t)}<br><span class="mut">${esc(r.at)}</span></span><span class="pill p-med">menunggu sinyal</span></div>`).join('')}${o.sent.map(r => `<div class="sw"><span>${esc(r.t)}<br><span class="mut">${esc(r.at)}</span></span><span class="pill p-low">terkirim</span></div>`).join('')}${!o.q.length && !o.sent.length ? '<p class="mut" style="margin:0">Belum ada laporan.</p>' : ''}</div>
+    ${o.sent.length ? `<div class="c" id="o-kader"><h5>Di HP Kader Martha</h5>${o.sent.map((r, i) => { const f = o.fu[i] || {}; return `<div class="danger" style="margin:8px 0 0"><b>Ada tanda bahaya · Ibu Maria</b><br><span style="font-size:14px">${esc(r.t)}</span><br><span class="pill ${f.c ? 'p-low' : 'p-high'}" style="margin-top:6px">${f.c ? 'Sudah dihubungi' : 'Belum dihubungi'}</span>${f.out ? `<p style="margin:8px 0 0;font-size:14px">✓ ${esc(this.OUT[f.out])}. Peringatan ditutup.</p>` : !f.c ? `<button class="ab" type="button" data-a="fc:${i}">Sudah saya hubungi</button>` : `<p class="mut" style="margin:8px 0 4px">Apa hasilnya? Setelah dicatat, peringatan ditutup.</p>${Object.entries(this.OUT).map(([k, t]) => `<button class="chip" type="button" data-a="fo:${i}:${k}">${esc(t)}</button>`).join('')}`}</div>`; }).join('')}</div>` : ''}
     ${o.sheet != null ? `<div class="alert"><div class="sheet"><div style="font-size:13px;font-weight:800;color:#c9343a">TANDA BAHAYA</div><h4 style="margin:4px 0 6px;font-size:20px">${esc(this.PS[o.sheet])}</h4>${o.on ? '<p style="margin:0 0 8px">Laporan terkirim ke Kader Martha dan Puskesmas Oesapa.</p>' : '<p style="margin:0 0 8px;color:#c46a10;font-weight:700">Tidak ada sinyal. Telepon dulu; laporan disimpan dan dikirim saat ada sinyal.</p>'}<button class="ab red" type="button" data-a="call">Telepon 119</button><div class="row"><button class="ab ghost" type="button" data-a="call">Telepon Puskesmas</button><button class="ab ghost" type="button" data-a="call">Telepon Kader</button></div><button class="ab ghost" type="button" data-a="close">Tutup</button></div></div>` : ''}`; },
   act(a, v) { const o = st.o, now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
     if (a === 'sig') { o.on = !o.on; $('sig').textContent = o.on ? '4G ▮▮▮' : 'Tidak ada sinyal'; if (!o.on) tick('o_off'); if (o.on && o.q.length) { o.sent.push(...o.q.map(r => ({ ...r, at: r.at + ' · terkirim ' + now }))); const n = o.q.length; o.q = []; tick('o_sync'); R(); toast(n + ' laporan terkirim ke Kader dan Puskesmas.'); return; } R(); }
     if (a === 'rep') { const r = { t: this.PS[+v], at: 'Dilaporkan ' + now }; if (o.on) o.sent.push(r); else { o.q.push(r); tick('o_rep'); } o.sheet = +v; R(); }
+    if (a === 'fc') { o.fu[+v] = { c: 1 }; R(); }
+    if (a === 'fo') { const [i, k] = v.split(':'); o.fu[+i] = { c: 1, out: k }; tick('o_kader'); R(); toast('Sudah dicatat. Terima kasih.'); }
     if (a === 'close') { o.sheet = null; R(); } if (a === 'call') toast('Demo: tidak ada panggilan sungguhan di tur ini.'); },
   leave() { st.o.on = true; $('sig').textContent = '4G ▮▮▮'; }
 },
-/* 13 */ { id: 'kader', grp: 'Health workers', tab: 'kader:0', at: 'Selamat sore, Kader', who: 'Kader',
+/* 16 */ { id: 'kader', grp: 'Health workers', tab: 'kader:0', at: 'Selamat sore, Kader', who: 'Kader',
   title: 'Kader: visit priorities', lead: 'The Kader opens the app to a list of children sorted by urgency, each with the reason in plain words. She visits, writes a note, chooses whether the family sees it, and marks the visit done.',
   tasks: [['k_open', 'Open the most urgent case'], ['k_note', 'Write a note and share it with the family'], ['k_done', 'Mark a visit done and see the list re-sort']],
   hood: '<p>Order: emergency, then high, then medium, then routine. Notes from health workers reach the family only when the worker shares them. A Kader cannot lower a high-risk result; only a doctor or health officer can.</p><p>The Kader can also register a pregnant mother (name, phone, village, last period or weeks pregnant) in Figure 5.2.</p>',
@@ -458,7 +616,7 @@ const STOPS = [
     if (a === 'note') { const t = (k.draft || '').trim(); if (!t) { toast('Tulis catatan dulu.'); return; } (k.notes[k.open] = k.notes[k.open] || []).push({ t, s: k.share }); if (k.share) tick('k_note'); k.draft = ''; R(); }
     if (a === 'fin') { k.done.push(k.open); k.open = null; tick('k_done'); R(); toast('Kunjungan dicatat. Daftar diurutkan ulang.'); } }
 },
-/* 14 */ { id: 'office', grp: 'Health workers', tab: 'dinkes:0', at: 'Dasbor Dinkes', who: 'Health officer (Dinkes)',
+/* 17 */ { id: 'office', grp: 'Health workers', tab: 'dinkes:0', at: 'Dasbor Dinkes', who: 'Health officer (Dinkes)',
   title: 'Health office: map, approvals, model', lead: 'The officer sees the area at a glance: a heat map of NTT districts with the 2024 survey figure for each, the supply requests waiting for approval, and a panel showing how well the risk model performs.',
   tasks: [['d_map', 'Tap the district with the highest stunting'], ['d_ok', 'Approve a package request from the suggested locker'], ['d_model', 'Open the model performance panel']],
   hood: '<p>District figures are SSGI 2024 total stunting (severe plus moderate) for NTT’s 22 districts, from 25.0% in Nagekeo to 56.8% in Timor Tengah Selatan. In the app each village sits next to its district’s figure, with source and year shown.</p><p>Supply routes: the suggested locker has stock and is near the family; lockers without stock or more than 12 km away are marked unlikely.</p>',
@@ -476,7 +634,7 @@ const STOPS = [
   act(a, v) { const d = st.d; if (a === 'tab') { d.tab = v; if (v === 'model') tick('d_model'); R(); } if (a === 'dist') { d.dist = v; if (v === 'Timor Tengah Selatan') tick('d_map'); R(); }
     if (a === 'route') { d.route = +v; R(); } if (a === 'ok') { d.ok = true; if (d.route === 0) tick('d_ok'); R(); toast('Disetujui. Paket dipesan di ' + (d.route === 0 ? 'Loker Posyandu Baa.' : 'hub, dikirim kurir.')); } }
 },
-/* 15 */ { id: 'doctor', grp: 'Health workers', tab: 'dokter:1', at: 'Tinjau kasus', who: 'Doctor',
+/* 18 */ { id: 'doctor', grp: 'Health workers', tab: 'dokter:1', at: 'Tinjau kasus', who: 'Doctor',
   title: 'Doctor review: only clinicians can lower a high result', lead: 'A doctor reviews referred children, confirms or lowers the level with a reason, and writes a clinical note. A Kader sees the same case but cannot lower it, so a missed child is never quietly downgraded.',
   tasks: [['dr_kader', 'Switch to the Kader view and see the lower button locked'], ['dr_lower', 'As the doctor, lower the level with a reason'], ['dr_save', 'Save a clinical note']],
   hood: '<p>Missing a stunted child costs more than an extra visit, so the system lets measured rules raise levels freely but lets only a doctor or health officer lower a high one, and records who did it and why.</p><p>Results are labelled decision support, not diagnosis. Diagnosis and treatment stay with health professionals.</p>',
@@ -489,7 +647,7 @@ const STOPS = [
     if (a === 'lower') { if (!(d.why || '').trim()) { toast('Tulis alasan dulu.'); return; } d.lvl = 'medium'; tick('dr_lower'); R(); toast('Diturunkan ke sedang. Dicatat dengan nama dan alasan.'); }
     if (a === 'keep') { d.lvl = 'high'; R(); } if (a === 'save') { d.saved = true; tick('dr_save'); R(); } }
 },
-/* 16 */ { id: 'locker', grp: 'Logistics', tab: 'ibu:3', at: 'Paket gizi', who: 'Mother at the N.E.X.U.S. locker',
+/* 19 */ { id: 'locker', grp: 'Logistics', tab: 'ibu:3', at: 'Paket gizi', who: 'Mother at the N.E.X.U.S. locker',
   title: 'N.E.X.U.S. smart locker pickup', lead: 'An approved package is reserved in the posyandu locker nearest the family. The mother gets a QR code and a six-digit backup code valid for three days, and opens her door herself, whenever she can get there.',
   tasks: [['l_wrong', 'Type a wrong code on the locker keypad'], ['l_code', 'Type the right six-digit code and open the door'], ['l_qr', 'Or tap “Pindai QR” to open it with the QR code']],
   hood: '<p>Packages come from locker stock when it is near (under 12 km) and has enough, otherwise from a hub by courier. The locker logic (reservation, codes, expiry, stock) is built and tested; the physical locker is simulated.</p><p>Drones are a future innovation, only after flight approval and an environmental assessment.</p>',
@@ -504,7 +662,7 @@ const STOPS = [
       if (l.typed.length === 6) { if (l.typed === l.code) { l.open = true; tick('l_code'); toast('Pintu 4 terbuka. Ambil paket lalu tutup pintu.'); } else { l.err = true; l.typed = ''; tick('l_wrong'); } } R(); }
     if (a === 'qr') { l.open = true; l.typed = l.code; tick('l_qr'); R(); toast('QR cocok. Pintu 4 terbuka.'); } if (a === 'reset') { l.open = false; l.typed = ''; R(); } }
 },
-/* 17 */ { id: 'fhir', grp: 'Logistics', tab: 'none', at: 'Portal Puskesmas (demo)', who: 'Midwife at the Puskesmas',
+/* 20 */ { id: 'fhir', grp: 'Logistics', tab: 'none', at: 'Portal Puskesmas (demo)', who: 'Midwife at the Puskesmas',
   title: 'Puskesmas data exchange with HL7 FHIR', lead: 'A mother shows her code at the Puskesmas. The midwife records the antenatal visit in a portal, and it comes back into the mother’s app as a FHIR resource, so nobody types the same numbers twice.',
   tasks: [['x_hb', 'Enter Hb below 11 g/dL in the portal'], ['x_send', 'Send the visit and see the FHIR resource and the mother’s app update']],
   hood: '<p>HL7 FHIR is the standard behind SATUSEHAT. The prototype has a demonstration portal; a live SATUSEHAT link needs registration and terminology mapping, which the literature names as the main practical obstacles.</p><p>Codes shown here use LOINC for haemoglobin, blood pressure and fetal heart rate.</p>',
@@ -521,7 +679,7 @@ const STOPS = [
   act(a, v) { const x = st.x; if (a === 'k') { x.k = v; R(); } if (a === 'send') { x.sent = true; if (+x.hb < 11) tick('x_hb'); tick('x_send'); R(); $('app').scrollTop = 99999; } },
   onk() { st.x.sent = false; }
 },
-/* 18 */ { id: 'impact', grp: 'Evidence', tab: 'none', at: 'Hasil simulasi', who: 'Thesis Section 5.3.7',
+/* 21 */ { id: 'impact', grp: 'Evidence', tab: 'none', at: 'Hasil simulasi', who: 'Thesis Section 5.3.7',
   title: 'Is it better than what posyandu do now?', lead: 'Not an app screen: this is the simulation from Section 5.3.7 on the same synthetic children. When records are correct NutriSense adds almost nothing. When records miss children, as NTT’s survey and routine figures suggest they do, it finds many more.',
   tasks: [['c_ok', 'Pick a “catatan benar” setting and see the gain is about 0.2 a month'], ['c_gap', 'Pick the NTT routine–survey gap and see 56% become 100%']],
   hood: '<p>1,000 runs per setting, 12 months, seed 42. Current practice follows up a child stunted at the last measurement or with 2T; NutriSense follows every medium or high child under Table 4.9, including the model and the −1 SD band; blanket supply feeds every child (84 packages a month).</p><p>The measurement error is a fixed shift (0.43 SD from Toraja Utara, 0.69 SD for the NTT gap) and the model is a stand-in with AUC 0.70. A field comparison is the next step.</p>',
@@ -548,9 +706,14 @@ const SPOT = {
   s_tile: ['.danger'], s_infant: ['#app .seg'], s_text: ['.c:has(#s-txt)'], s_guide: ['.c:has([data-a^="sy:"])'],
   n_listen: ['[data-a="speak"]'], n_ask: ['.c:has([data-a^="q:"])'], n_danger: ['.row:has(#n-in)'],
   f_add: ['#app > .c:nth-child(2)'], f_mdd: ['#app > .c:first-child'], f_tip: ['#f-tip'],
-  sc_pick: ['#app > .c:first-child'], sc_open: ['#app > .c:nth-child(2)'], sc_age: ['#app .seg'],
+  sc_photo: ['[data-a="cam"]', () => { st.sc.ph = 'start'; }], sc_best: ['[data-a="find"]', () => scPrep('check')], sc_open: ['#sc-best', () => scPrep('results')],
+  sc_log: ['[data-a="log"]', () => scPrep('cook')], sc_age: ['#app .seg', () => { if (!['check', 'results'].includes(st.sc.ph)) scPrep('check'); }],
+  rc_age: ['#app .seg', () => { st.rc.open = null; }], rc_open: ['.rgrid', () => { st.rc.open = null; }], rc_ai: ['.rgrid', () => { st.rc.open = null; st.rc.age = 'all'; }],
+  ki_mark: ['#ki-imm', () => { st.ki.tab = 'kia'; }], ki_dev: ['#ki-motor', () => { st.ki.tab = 'dev'; }], ki_asi: ['#ki-asi', () => { st.ki.tab = 'asi'; }],
+  bp_plan: ['#bp-plan'], bp_born: ['#bp-birth'], bp_lbw: ['#bp-birth'],
   p_kek: ['label:has(#p-muac)'], p_high: ['#p-out'], p_ok: ['.c:has([data-a^="k:"])'], p_ttd: ['.c:has([data-a="ttd"])'],
   o_off: ['.sw:has([data-a="sig"])'], o_rep: ['.danger'], o_sync: ['.sw:has([data-a="sig"])'],
+  o_kader: ['#o-kader', () => { if (!st.o.sent.length) st.o.sent.push({ t: 'Gerakan bayi berkurang', at: 'Dilaporkan tadi' }); }],
   k_open: ['#app .list', () => { st.k.open = null; }], k_note: ['.c:has(#k-note)', () => { st.k.open = st.k.open || 'budi'; }], k_done: ['[data-a="fin"]', () => { st.k.open = st.k.open || 'budi'; }],
   d_map: ['.heat', () => { st.d.tab = 'map'; }], d_ok: ['.c:has([data-a="ok"])', () => { st.d.tab = 'req'; }], d_model: ['#app .seg', () => { st.d.tab = 'map'; }],
   dr_kader: ['#app .seg'], dr_lower: ['.c:has(#dr-why)', () => { st.dr.as = 'dokter'; }], dr_save: ['.c:has(#dr-note)', () => { st.dr.as = 'dokter'; }],
@@ -558,6 +721,8 @@ const SPOT = {
   x_hb: ['label:has(#x-hb)'], x_send: ['[data-a="send"]'],
   c_ok: ['.c:has([data-a^="set:"])'], c_gap: ['.c:has([data-a^="set:"])']
 };
+function scPrep(ph) { const s = st.sc; if (!s.have.length) { s.have = [...STOPS.find(x => x.id === 'scan').PHOTO]; s.photo = true; } if (s.age < 6) s.age = 12;
+  if (ph === 'cook' && !(s.ph === 'cook' && s.open)) s.open = kitchenResult(s.have, s.age).best.r.k; if (ph !== 'cook' || s.ph !== 'cook') s.ph = ph; }
 const STEPS = []; STOPS.forEach((s, si) => s.tasks.forEach(([id, txt], ti) => STEPS.push({ si, id, txt, first: ti === 0 })));
 const QUICK = ['m_stunt', 'g_2t', 'r_empty', 't_raise', 's_infant', 'p_high', 'k_open', 'd_ok', 'l_code', 'c_gap'].map(id => STEPS.findIndex(x => x.id === id));
 let cur = 0, mode = 'welcome', pos = 0, rendered = -1;
@@ -622,8 +787,11 @@ const PITCH = {
   symptom: ['Danger signs come first, one tap shows where to go now, and the list changes with the child’s age.', '13 signs', '6 added after paediatric feedback'],
   nuri: ['Next steps are ordered by urgency and can be read aloud; Nuri answers feeding questions and catches danger signs.', 'Read aloud', 'for mothers who prefer listening'],
   meals: ['Meals are logged by food group using NTT foods, counting toward the WHO target for a varied diet.', '5 of 8', 'food groups a day (WHO)'],
-  scan: ['The mother picks what is in the kitchen and gets dishes that fit her child’s age.', '28 recipes', '6 of them NTT dishes'],
+  scan: ['A photo of the kitchen becomes the most nutritious easy dish for the child’s age, with what to buy and the recipe.', '40 recipes', 'each with a picture of the dish'],
+  recipes: ['Every dish uses everyday NTT foods and comes with a labelled picture, so the mother knows what she is aiming for.', '34 + 6', 'free-licence photos + AI pictures'],
+  kia: ['The Buku KIA on the phone: immunisation dates, milestones with play ideas, and a daily breastfeeding tick.', '8 visits', 'of immunisation, birth to 18 months'],
   preg: ['A thin arm (KEK) or low haemoglobin raises the mother’s level; both together make her high priority.', '28%', 'of pregnant women in NTT have KEK'],
+  birth: ['The birth plan is ready before labour, and the baby’s record starts from the birth weight on day one.', '< 2.5 kg', 'low birth weight is flagged'],
   offline: ['With no signal, the call buttons come first and the report sends itself when the signal returns.', 'No signal', 'still reports danger'],
   kader: ['The Kader starts with the most urgent child, sees why, and records the visit.', '≈7 visits', 'per Kader a month (simulation)'],
   office: ['The health office sees every district, approves food packages and checks how the model performs.', '56.8%', 'stunting in Timor Tengah Selatan'],
