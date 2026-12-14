@@ -740,6 +740,8 @@ const seq = () => mode === 'quick' ? QUICK : STEPS.map((_, i) => i);
 /* routing: #welcome · #tour-N · #quick-N · #explore-<stop id> · #end (plain #names only) */
 function route() {
   const h = location.hash.slice(1); let m;
+  if (mode === 'story' && !/^story/.test(h)) sLeave();
+  if ((m = h.match(/^story(?:-(\d+|end))?$/))) { if (mode !== 'story') sEnter(); mode = 'story'; document.body.dataset.mode = mode; storyGo(m[1] === 'end' ? 'end' : +(m[1] || 0)); fit(); return; }
   if ((m = h.match(/^(tour|quick)-(\d+)$/))) { mode = m[1]; pos = Math.min(Math.max(+m[2], 1), seq().length) - 1; const stp = STEPS[seq()[pos]]; setStop(stp.si); const p = SPOT[stp.id] && SPOT[stp.id][1]; if (p) p(); R(); scrollToTarget(); }
   else if ((m = h.match(/^explore-([a-z]+)$/)) && STOPS.some(s => s.id === m[1])) { mode = 'explore'; setStop(STOPS.findIndex(s => s.id === m[1])); R(); }
   else if (h === 'end') { mode = 'end'; setStop(STOPS.length - 1); R(); }
@@ -770,7 +772,7 @@ const wide = () => innerWidth >= 900;
 function fit() {
   const r = $('stage').getBoundingClientRect(), f = $('fit'), c = $('coach');
   const W = 416, H = 868; let k, x, y;
-  if (wide()) { const pw = c.offsetWidth + 2 * 24; const aw = r.width - pw - 24; k = Math.min((r.height - 32) / H, aw / W, 1.3); x = pw + (aw - W * k) / 2; y = (r.height - H * k) / 2; }
+  if (wide()) { const pw = mode === 'story' ? Math.min(r.width * .5, 900) : c.offsetWidth + 2 * 24; const aw = r.width - pw - 24; k = Math.min((r.height - (mode === 'story' ? 110 : 32)) / H, aw / W, mode === 'story' ? 1.12 : 1.3); x = pw + (aw - W * k) / 2; y = (r.height - H * k) / 2; }
   else { const ch = c.offsetHeight || 220; k = Math.min((r.height - ch - 20) / H, (r.width - 16) / W, 1); x = (r.width - W * k) / 2; y = 8; }
   f.style.transform = `translate(${x}px,${y}px) scale(${k})`;
   requestAnimationFrame(spot);
@@ -815,7 +817,7 @@ function coach() {
       <p class="lead">Finds children at risk of stunting early, tells Kaders what to do next, and links that decision to a food package in a smart locker.</p>
       <div class="who">${[['Mother', 'measures, checks symptoms, plans meals'], ['Kader', 'visits the most urgent children first'], ['Health office', 'sees the map, approves supplies'], ['Doctor', 'reviews referrals']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>
       <p class="small">The phone is a working copy of the app: real WHO growth engine, real risk model, real triage rules, demo data.</p>
-      <div class="nav2 col"><button class="btn big" data-nav="tour-1">Start the demo <span class="sub">${STOPS.length} features · ${STEPS.length} steps</span></button><button class="btn o" data-nav="quick-1">Quick demo <span class="sub">${QUICK.length} steps · 5 min</span></button></div>`;
+      <div class="nav2 col"><button class="btn big story" data-nav="story"><span class="play">▶</span>Watch the story <span class="sub">Budi’s case, start to finish · 2 min</span></button><button class="btn big" data-nav="tour-1">Start the demo <span class="sub">${STOPS.length} features · ${STEPS.length} steps</span></button><button class="btn o" data-nav="quick-1">Quick demo <span class="sub">${QUICK.length} steps · 5 min</span></button></div>`;
   } else if (mode === 'end') {
     h = `<p class="eyebrow">End of demo</p><h2 class="t1">That is the whole system.</h2>
       <p class="lead">One chain from a measurement to a food package, with a health worker deciding at every step.</p>
@@ -847,6 +849,128 @@ function menu(open) {
   el.innerHTML = h + '</div></div>'; el.hidden = false;
 }
 
+/* ---------- story mode: a self-playing walk through one child's case, for the panel ---------- */
+const ROLES = [['ibu', 'Mother'], ['kader', 'Kader'], ['dinkes', 'Health office'], ['dokter', 'Doctor'], ['loker', 'Locker']];
+const BEATS = [
+  { stop: 'roles', role: 0, kick: 'Baumata, Kupang · the family', h: 'One app, four people. It starts with Budi’s mother.', sub: 'Mothers, Kaders, health officers and doctors share one record per child. Each sees only their part.', stat: ['4 roles', 'one record per child'],
+    prep() {}, async run(p) { await p.wait(500); await p.tap('[data-a="role:ibu"]'); await p.wait(900); } },
+  { stop: 'growth', role: 0, kick: 'This month’s weighing', h: 'Budi stops gaining weight.', sub: 'Every weighing is kept. Two weighings in a row without enough gain (2T) is a reason to refer, as in the Buku KIA.', stat: ['2T', 'two weighings without gain'],
+    prep() { st.g.w = 11.2; }, async run(p) { await p.wait(400); await p.drag('#g-w', 10.6, 2200); await p.wait(500); await p.look('#g-pill'); await p.wait(700); await p.look('#g-wt'); } },
+  { stop: 'risk', role: 0, kick: 'Before anyone measures him', h: 'His family’s answers alone already flag him.', sub: 'The real model from the app, trained on 4,794 children. It never uses the child’s height.', stat: ['AUC 0.727', 'in a province the model never saw'],
+    prep() { STOPS.find(s => s.id === 'risk').act('pre', 'kosong'); }, async run(p) { await p.wait(400); await p.look('#r-out'); await p.wait(600); await p.tap('[data-a="pre:tinggi"]'); await p.wait(700); await p.look('#r-out'); await p.wait(500); await p.tap('#r-why summary'); await p.wait(600); } },
+  { stop: 'triage', role: 0, kick: 'The rules check the model', h: 'A measurement can only raise his level, never lower it.', sub: 'The model said low. His height says otherwise, so the rules raise him to high and say exactly what to do.', stat: ['Only up', 'rules never lower a risk level'],
+    prep() { Object.assign(st.t, { model: 'low', haz: 0, whz: -0.6, muac: 13.4, tt: 'none', dang: false, oed: false, diar: false }); },
+    async run(p) { await p.wait(300); await p.look('#t-out'); await p.drag('#t-haz', -2.4, 2400); await p.wait(400); await p.look('#t-out'); } },
+  { stop: 'symptom', role: 0, kick: 'Saturday night', h: 'Budi is breathing fast. One tap, and the warning is on screen.', sub: 'Danger signs sit at the top in red. The nearest Puskesmas, 119 and the Kader are one tap away.', stat: ['13 signs', 'danger signs, checked first'],
+    prep() { Object.assign(st.s, { age: 'b18', open: null }); }, async run(p) { await p.wait(400); await p.tap('[data-a="ds:fast_breathing"]'); await p.wait(1400); await p.look('.sheet [data-a="call:pkm"]'); } },
+  { stop: 'scan', role: 0, kick: 'Back home, what to cook', h: 'A photo of the kitchen becomes the best dish for his age.', sub: 'NutriScan reads the ingredients, ranks the dishes and shows the recipe with a picture.', stat: ['40 recipes', 'from everyday NTT foods'],
+    prep() { Object.assign(st.sc, { ph: 'start', have: [], age: 12, open: null, photo: false }); },
+    async run(p) { await p.wait(300); await p.tap('[data-a="cam"]'); await p.wait(2000); await p.tap('[data-a="find"]'); await p.wait(900); await p.tap('#sc-best [data-a^="open:"], [data-a^="open:"]'); await p.wait(800); } },
+  { stop: 'kader', role: 1, kick: 'Kader Martha’s phone', h: 'The Kader sees Budi first, and why.', sub: 'Her list is sorted by urgency, each child with the reason in plain words.', stat: ['≈7 visits', 'per Kader a month (simulation)'],
+    prep() { Object.assign(st.k, { open: null, done: [] }); }, async run(p) { await p.wait(500); await p.look('#app .list'); await p.wait(500); await p.tap('[data-a="open:budi"]'); await p.wait(900); } },
+  { stop: 'office', role: 2, kick: 'District health office', h: 'The health office sees the district and approves his food package.', sub: 'SSGI 2024 figures for 21 NTT districts, and the requests waiting for a decision.', stat: ['56.8%', 'stunting in Timor Tengah Selatan'],
+    prep() { Object.assign(st.d, { tab: 'map', dist: null, ok: false, route: 0 }); },
+    async run(p) { await p.wait(400); await p.tap('[data-a="dist:Timor Tengah Selatan"]'); await p.wait(900); await p.tap('[data-a="tab:req"]'); await p.wait(600); await p.tap('[data-a="ok"]'); await p.wait(700); } },
+  { stop: 'doctor', role: 3, kick: 'Doctor’s review', h: 'Only a doctor can lower a high result, and it is logged.', sub: 'A Kader sees the same case but cannot lower it, so a missed child is never quietly downgraded.', stat: ['Logged', 'who lowered it, and why'],
+    prep() { Object.assign(st.dr, { as: 'dokter', lvl: 'high', why: '', saved: false }); }, async run(p) { await p.wait(400); await p.tap('[data-a="as:kader"]'); await p.wait(900); await p.look('[data-a="keep"]'); await p.wait(500); } },
+  { stop: 'locker', role: 4, kick: 'N.E.X.U.S. locker, Posyandu Baa', h: 'His mother opens door 4 with her code.', sub: 'The package waits in the locker nearest the family for three days, opened with a QR or a six-digit code.', stat: ['3 days', 'to collect the package'],
+    prep() { Object.assign(st.l, { typed: '', open: false, err: false }); }, async run(p) { await p.wait(400); await p.look('.code'); await p.wait(500); for (const d of st.l.code) { await p.tap(`[data-a="key:${d}"]`, 380); } await p.wait(500); await p.look('.locker'); } },
+  { stop: 'impact', role: 4, kick: 'Thesis Section 5.3.7 · simulation', h: 'When records miss children, NutriSense finds them.', sub: 'Same synthetic posyandu, 1,000 runs. In the NTT setting it finds every stunted child, with about half the food of feeding everyone.', stat: ['+7.3', 'stunted children found a month'],
+    prep() { st.c.set = 0; }, async run(p) { await p.wait(400); await p.tap('[data-a="set:4"]'); await p.wait(1200); } }
+];
+let sb = -1, sPlay = true, sTok = 0, sTimer = 0, sDone = null, sEl = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function sBuild() {
+  if (sEl) return;
+  const s = document.createElement('div'); s.id = 'story';
+  s.innerHTML = `<div class="s-rail" id="sRail">${ROLES.map(([k, n], i) => `<div class="s-node" data-i="${i}"><i>${i + 1}</i><span>${n}</span></div>`).join('<b class="s-wire"></b>')}<em class="s-packet" id="sPk"></em></div>
+    <div class="s-cap" id="sCap"></div>
+    <div class="s-ctl"><button class="s-b" id="sPrev" aria-label="Previous">‹</button><button class="s-b s-play" id="sPP" aria-label="Pause">❚❚</button><button class="s-b" id="sNext" aria-label="Next">›</button><div class="s-bar" id="sBar">${BEATS.map((_, i) => `<button data-sb="${i + 1}" aria-label="Scene ${i + 1}"><i></i></button>`).join('')}</div><button class="s-try" id="sTry">Try it yourself</button><button class="s-x" id="sX">Exit</button></div>
+    <div class="s-veil" id="sVeil"></div>`;
+  $('stage').appendChild(s);
+  const f = document.createElement('div'); f.className = 'finger'; f.id = 'finger'; $('scr').appendChild(f);
+  s.addEventListener('click', e => { const b = e.target.closest('[data-sb]'); if (b) go('story-' + b.dataset.sb); });
+  $('sPrev').onclick = () => go(sb > 0 ? 'story-' + sb : 'story');
+  $('sNext').onclick = () => sNext();
+  $('sPP').onclick = () => sToggle();
+  $('sTry').onclick = () => go('explore-' + (BEATS[Math.max(sb, 0)] || BEATS[0]).stop);
+  $('sX').onclick = () => go('welcome');
+  sEl = s;
+}
+function sNext() { go(sb + 1 >= BEATS.length ? 'story-end' : 'story-' + (sb + 2)); }
+function sToggle() { sPlay = !sPlay; $('sPP').textContent = sPlay ? '❚❚' : '▶'; $('sPP').setAttribute('aria-label', sPlay ? 'Pause' : 'Play'); if (sPlay && sDone) { const f = sDone; sDone = null; f(); } }
+function sEnter() { if (sKeep == null) sKeep = JSON.stringify(done); sBuild(); }
+let sKeep = null;
+function sLeave() { sTok++; clearTimeout(sTimer); $('finger') && $('finger').classList.remove('on'); if (sKeep != null) { done = JSON.parse(sKeep); try { localStorage.setItem('ns-tour-done', sKeep); } catch (e) {} sKeep = null; } sb = -1; if (sEl) sEl.dataset.b = ''; }
+/* the autopilot: moves a finger over the real app and taps, drags and types through the same handlers a person would use */
+function sPilot(tok) {
+  const alive = () => tok === sTok;
+  const el = sel => { try { return $('app').querySelector(sel) || $('scr').querySelector(sel); } catch (e) { return null; } };
+  const k = () => scale();
+  async function into(e) { const a = $('app'), ar = a.getBoundingClientRect(), r = e.getBoundingClientRect(); if (a.contains(e) && (r.top < ar.top + 30 || r.bottom > ar.bottom - 30)) { a.scrollTo({ top: a.scrollTop + (r.top - ar.top) / k() - 90, behavior: 'smooth' }); await sleep(520); } }
+  function at(e, fx = .5, fy = .5) { const s = $('scr').getBoundingClientRect(), r = e.getBoundingClientRect(), f = $('finger'); f.classList.add('on'); f.style.left = (r.left - s.left + r.width * fx) / k() + 'px'; f.style.top = (r.top - s.top + r.height * fy) / k() + 'px'; }
+  function ring(e) { const s = $('scr').getBoundingClientRect(), r = e.getBoundingClientRect(), g = document.createElement('div'); g.className = 'hl'; Object.assign(g.style, { left: (r.left - s.left) / k() - 6 + 'px', top: (r.top - s.top) / k() - 6 + 'px', width: r.width / k() + 12 + 'px', height: r.height / k() + 12 + 'px' }); $('scr').appendChild(g); setTimeout(() => g.remove(), 1600); }
+  return {
+    wait: async ms => { await sleep(ms); if (!alive()) throw 0; },
+    async look(sel) { const e = el(sel); if (!e || !alive()) { if (!alive()) throw 0; return; } await into(e); if (!alive()) throw 0; at(e, .5, .35); ring(e); await sleep(750); if (!alive()) throw 0; },
+    async tap(sel, dwell = 650) { const e = el(sel); if (!alive()) throw 0; if (!e) return; await into(e); if (!alive()) throw 0; at(e); await sleep(dwell); if (!alive()) throw 0;
+      const f = $('finger'); f.classList.add('down'); const w = document.createElement('span'); w.className = 'rip'; f.appendChild(w); setTimeout(() => w.remove(), 700);
+      await sleep(130); f.classList.remove('down'); const t = el(sel); if (!alive()) throw 0; if (t) { if (t.tagName === 'SUMMARY') t.parentElement.open = true; else t.click(); } await sleep(180); },
+    async drag(sel, to, ms = 1800) { const e = el(sel); if (!e || !alive()) { if (!alive()) throw 0; return; } await into(e); const lo = +e.min, hi = +e.max, from = +e.value, pos = v => (v - lo) / (hi - lo);
+      at(e, pos(from), .5); await sleep(700); if (!alive()) throw 0; $('finger').classList.add('down'); const t0 = performance.now();
+      await new Promise(res => { const step = now => { if (!alive()) return res(); const q = Math.min(1, (now - t0) / ms), ez = q < .5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2, st_ = +e.step || .1;
+        const v = Math.round((from + (to - from) * ez) / st_) * st_; e.value = v.toFixed(2); e.dispatchEvent(new Event('input', { bubbles: true })); at(e, pos(+e.value), .5); q < 1 ? requestAnimationFrame(step) : res(); }; requestAnimationFrame(step); });
+      $('finger').classList.remove('down'); if (!alive()) throw 0; }
+  };
+}
+function sCount(node, txt) {
+  const m = String(txt).match(/^(\D*?)([\d.]+)(.*)$/); if (!m || matchMedia('(prefers-reduced-motion: reduce)').matches) { node.textContent = txt; return; }
+  const [, pre, num, post] = m, dec = (num.split('.')[1] || '').length, to = +num, t0 = performance.now(), D = 1100;
+  const step = now => { const q = Math.min(1, (now - t0) / D), v = to * (1 - Math.pow(1 - q, 3)); node.textContent = pre + v.toFixed(dec) + post; if (q < 1 && node.isConnected) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function sCaption(b, i) {
+  const c = $('sCap'); c.classList.remove('in'); void c.offsetWidth;
+  c.innerHTML = `<p class="s-kick"><span>${String(i + 1).padStart(2, '0')}</span>${esc(b.kick)}</p><h2 class="s-h">${esc(b.h)}</h2><p class="s-sub">${esc(b.sub)}</p><div class="s-stat"><b id="sNum">${esc(b.stat[0])}</b><span>${esc(b.stat[1])}</span></div>`;
+  c.classList.add('in'); setTimeout(() => { const n = $('sNum'); if (n) sCount(n, b.stat[0]); }, 350);
+}
+function sRail(i, from) {
+  sEl.querySelectorAll('.s-node').forEach((n, j) => { n.classList.toggle('on', j === i); n.classList.toggle('past', j < i); });
+  sEl.querySelectorAll('.s-wire').forEach((w, j) => w.classList.toggle('lit', j < i));
+  const pk = $('sPk'), nodes = sEl.querySelectorAll('.s-node'), rr = $('sRail').getBoundingClientRect(), x = j => { const r = nodes[j].querySelector('i').getBoundingClientRect(); return r.left - rr.left + r.width / 2; };
+  if (from != null && from !== i) { pk.style.transition = 'none'; pk.style.left = x(from) + 'px'; pk.classList.add('go'); void pk.offsetWidth; pk.style.transition = ''; pk.style.left = x(i) + 'px'; setTimeout(() => pk.classList.remove('go'), 1100); }
+}
+async function sFlip(swap) {
+  const ph = document.querySelector('.phone'); if (matchMedia('(prefers-reduced-motion: reduce)').matches || !ph.animate) { swap(); return; }
+  await ph.animate([{ transform: 'perspective(1800px) rotateY(0)' }, { transform: 'perspective(1800px) rotateY(-88deg)' }], { duration: 320, easing: 'cubic-bezier(.5,0,1,.6)' }).finished.catch(() => {});
+  swap(); await ph.animate([{ transform: 'perspective(1800px) rotateY(88deg)' }, { transform: 'perspective(1800px) rotateY(0)' }], { duration: 420, easing: 'cubic-bezier(0,.5,.4,1)' }).finished.catch(() => {});
+}
+function sVeil(kind) {
+  const v = $('sVeil');
+  if (kind === 'intro') v.innerHTML = `<div class="s-film"><p class="s-l" style="--d:.2s">East Nusa Tenggara, Indonesia.</p><p class="s-l big" style="--d:1.6s">More than one in three young children here is stunted.</p><p class="s-l" style="--d:3.4s">The routine records see fewer than half of them.</p><p class="s-l acc" style="--d:5.2s">Follow one child, Budi, through NutriSense &amp; N.E.X.U.S.</p><p class="s-src" style="--d:5.2s">SKI 2023 and SSGI 2024: survey stunting in NTT 37.0–37.9%; routine e-PPGBM records 15–17%.</p></div>`;
+  else v.innerHTML = `<div class="s-film end"><p class="s-l" style="--d:.1s">In the NTT setting, NutriSense finds</p><p class="s-num" style="--d:.4s"><b id="sBig">+7.3</b></p><p class="s-l big" style="--d:.9s">more stunted children every month,</p><p class="s-l" style="--d:1.5s">with about half the food of feeding every child.</p>
+    <div class="s-two" style="--d:2.4s"><div><b>Built and tested</b><span>App, WHO growth engine, risk model, triage rules, Kader, health office and doctor views, locker logic</span></div><div><b>Simulated</b><span>Locker hardware, posyandu population, Puskesmas link. Drones are future work.</span></div></div>
+    <p class="s-src" style="--d:2.4s">Thesis Section 5.3.7, Tables 5.9 and 5.10: 1,000 simulated runs per scenario, synthetic children.</p>
+    <div class="s-end" style="--d:3s"><button class="btn big" data-nav="explore-roles">Try it yourself</button><button class="btn o" data-nav="story">Replay the story</button></div></div>`;
+  v.className = 's-veil on ' + kind; if (kind === 'end') setTimeout(() => { const n = $('sBig'); if (n) sCount(n, '+7.3'); }, 500);
+}
+async function storyGo(n) {
+  sBuild(); const tok = ++sTok; clearTimeout(sTimer); sDone = null; const prev = sb, pr = prev >= 0 && BEATS[prev] ? BEATS[prev].role : null;
+  sEl.querySelectorAll('[data-sb]').forEach((b, j) => { b.classList.toggle('on', j === n - 1); b.classList.toggle('past', j < n - 1); });
+  $('finger').classList.remove('on');
+  if (n === 0 || n === 'end') { sb = n === 0 ? -1 : BEATS.length; sEl.dataset.b = n === 0 ? 'intro' : 'end'; sVeil(n === 0 ? 'intro' : 'end'); setStop(STOPS.findIndex(s => s.id === (n === 0 ? 'roles' : 'impact'))); R();
+    if (n === 0) { sTimer = setTimeout(function adv() { if (tok !== sTok) return; if (!sPlay) { sDone = adv; return; } go('story-1'); }, 7600); } return; }
+  const b = BEATS[n - 1]; sb = n - 1; sEl.dataset.b = 'run'; $('sVeil').className = 's-veil';
+  const si = STOPS.findIndex(s => s.id === b.stop), swap = () => { b.prep(); rendered = -1; setStop(si); R(); $('app').scrollTop = 0; };
+  sCaption(b, sb); sRail(b.role, pr);
+  if (pr != null && pr !== b.role) await sFlip(swap); else swap();
+  if (tok !== sTok) return;
+  try { await b.run(sPilot(tok)); } catch (e) { if (e !== 0) console.error(e); return; }
+  if (tok !== sTok) return;
+  const hold = 2600 + b.sub.split(' ').length * 75;
+  sTimer = setTimeout(function adv() { if (tok !== sTok) return; if (!sPlay) { sDone = adv; return; } sNext(); }, hold);
+}
+
 /* events */
 document.addEventListener('click', e => {
   if (e.target.closest('[data-menu]')) { menu(true); return; }
@@ -867,6 +991,7 @@ $('lbx').addEventListener('click', () => $('lb').classList.remove('on')); $('lb'
 document.addEventListener('keydown', e => {
   if ($('lb').classList.contains('on') || !$('menu').hidden) { if (e.key === 'Escape') { $('lb').classList.remove('on'); menu(false); } return; }
   if (e.target.closest('input,textarea,select')) return;
+  if (mode === 'story') { if (e.key === ' ' || e.key === 'k') { e.preventDefault(); sToggle(); } if (e.key === 'ArrowRight') sNext(); if (e.key === 'ArrowLeft') go(sb > 0 ? 'story-' + sb : 'story'); if (e.key === 'Escape') go('explore-' + (BEATS[Math.max(sb, 0)] || BEATS[0]).stop); return; }
   if (mode === 'tour' || mode === 'quick') { const q = seq(); if (e.key === 'ArrowRight') go(pos + 1 >= q.length ? 'end' : mode + '-' + (pos + 2)); if (e.key === 'ArrowLeft' && pos) go(mode + '-' + pos); if (e.key === 'Escape') go('explore-' + STOPS[cur].id); }
   else if (mode === 'explore') { if (e.key === 'ArrowRight') go('explore-' + STOPS[(cur + 1) % STOPS.length].id); if (e.key === 'ArrowLeft') go('explore-' + STOPS[(cur + STOPS.length - 1) % STOPS.length].id); }
 });
