@@ -773,7 +773,7 @@ const SPOT = {
   ki_mark: ['#ki-imm', () => { st.ki.tab = 'kia'; }], ki_all: ['#ki-bulk', () => { st.ki.tab = 'kia'; st.ki.age = 19; st.ki.given = { imm_0: 1, imm_1: 1, imm_2: 1, imm_3: 1, imm_4: 1 }; }], ki_sync: ['#ki-sync', () => { st.ki.tab = 'kia'; st.ki.age = 10; }], ki_dev: ['#ki-motor', () => { st.ki.tab = 'dev'; }], ki_asi: ['#ki-asi', () => { st.ki.tab = 'asi'; }],
   bp_plan: ['#bp-plan'], bp_born: ['#bp-birth'], bp_lbw: ['#bp-birth'],
   p_kek: ['label:has(#p-muac)'], p_high: ['#p-out'], p_ok: ['.c:has([data-a^="k:"])'], p_ttd: ['.c:has([data-a="ttd"])'],
-  o_off: ['.sw:has([data-a="sig"])'], o_rep: ['.danger'], o_sync: ['.sw:has([data-a="sig"])'],
+  o_off: ['.sw:has([data-a="sig"])'], o_rep: ['.danger', () => { st.o.on = false; }], o_sync: ['.sw:has([data-a="sig"])'],
   o_kader: ['#o-kader', () => { if (!st.o.sent.length) st.o.sent.push({ t: 'Gerakan bayi berkurang', at: 'Dilaporkan tadi' }); }],
   k_open: ['#app .list', () => { st.k.open = null; }], k_note: ['.c:has(#k-note)', () => { st.k.open = st.k.open || 'budi'; }], k_done: ['[data-a="fin"]', () => { st.k.open = st.k.open || 'budi'; }],
   d_map: ['.heat', () => { st.d.tab = 'map'; }], d_ok: ['.c:has([data-a="ok"])', () => { st.d.tab = 'req'; }], d_model: ['#app .seg', () => { st.d.tab = 'map'; }],
@@ -785,6 +785,12 @@ const SPOT = {
 function scPrep(ph) { const s = st.sc; if (!s.have.length) { s.have = [...STOPS.find(x => x.id === 'scan').PHOTO]; s.photo = true; } if (s.age < 6) s.age = 12;
   if (ph === 'cook' && !(s.ph === 'cook' && s.open)) s.open = kitchenResult(s.have, s.age).best.r.k; if (ph !== 'cook' || s.ph !== 'cook') s.ph = ph; }
 const STEPS = []; STOPS.forEach((s, si) => s.tasks.forEach(([id, txt], ti) => STEPS.push({ si, id, txt, first: ti === 0 })));
+/* The guided demo: one or two key steps per feature, all 21 features, about 20 seconds a step, so it fits in 10 minutes (about 9).
+   Every other step stays in explore mode (and in the step menu as an extra). */
+const TOUR = ['ro_pick', 'su_req', 'm_stunt', 'g_2t', 'r_empty', 't_raise', 's_tile', 'n_ask', 'f_mdd',
+  'sc_photo', 'sc_best', 'sc_open', 'rc_open', 'ki_all', 'ki_sync', 'p_high', 'bp_born', 'o_rep', 'o_kader', 'k_open', 'd_map', 'd_ok',
+  'dr_lower', 'l_code', 'x_imm', 'c_gap'].map(id => STEPS.findIndex(x => x.id === id));
+const tourAt = si => 'tour-' + (TOUR.findIndex(i => STEPS[i].si === si) + 1);
 const QUICK = ['m_stunt', 'g_2t', 'r_empty', 't_raise', 's_infant', 'p_high', 'k_open', 'd_ok', 'l_code', 'c_gap'].map(id => STEPS.findIndex(x => x.id === id));
 let cur = 0, mode = 'welcome', pos = 0, rendered = -1;
 const ROLEOF = s => s.who;
@@ -796,7 +802,7 @@ function paintMeter() {}
 function paintStops() { if (!$('menu').hidden) menu(true); }
 function paintGuide() { coach(); }
 function setStop(i) { if (i === cur && rendered === i) return; if (STOPS[cur].leave) STOPS[cur].leave(); cur = i; rendered = i; const s = STOPS[cur]; $('atitle').textContent = s.at; paintTabs(); $('app').scrollTop = 0; }
-const seq = () => mode === 'quick' ? QUICK : STEPS.map((_, i) => i);
+const seq = () => mode === 'quick' ? QUICK : TOUR;
 
 /* routing: #welcome · #tour-N · #quick-N · #explore-<stop id> · #end (plain #names only) */
 function route() {
@@ -867,7 +873,7 @@ const keyBox = s => { const p = PITCH[s.id]; return p ? `<div class="key"><b>${e
 const chapIdx = s => Object.keys(CH).indexOf(s.grp);
 function paintChapters() {
   const s = STOPS[cur], on = mode === 'welcome' ? -1 : mode === 'end' ? 99 : chapIdx(s);
-  $('chaps').innerHTML = Object.entries(CH).map(([g, n], i) => { const first = STOPS.findIndex(x => x.grp === g); return `<button class="${i === on ? 'on' : i < on ? 'past' : ''}" data-nav="${mode === 'explore' ? 'explore-' + STOPS[first].id : 'tour-' + (STEPS.findIndex(x => x.si === first) + 1)}"><i>${i + 1}</i>${esc(n)}</button>`; }).join('');
+  $('chaps').innerHTML = Object.entries(CH).map(([g, n], i) => { const first = STOPS.findIndex(x => x.grp === g); return `<button class="${i === on ? 'on' : i < on ? 'past' : ''}" data-nav="${mode === 'explore' ? 'explore-' + STOPS[first].id : tourAt(first)}"><i>${i + 1}</i>${esc(n)}</button>`; }).join('');
 }
 /* left panel */
 function coach() {
@@ -878,14 +884,14 @@ function coach() {
       <p class="lead">Finds children at risk of stunting early, tells Kaders what to do next, and links that decision to a food package in a smart locker.</p>
       <div class="who">${[['Mother', 'measures, checks symptoms, plans meals'], ['Kader', 'visits the most urgent children first'], ['Health office', 'sees the map, approves supplies'], ['Doctor', 'reviews referrals']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>
       <p class="small">The phone is a working copy of the app: real WHO growth engine, real risk model, real triage rules, demo data.</p>
-      <div class="nav2 col"><button class="btn big story" data-nav="story"><span class="play">▶</span>Watch the story <span class="sub">Budi’s case, start to finish · 3 min</span></button><button class="btn big" data-nav="tour-1">Start the demo <span class="sub">${STOPS.length} features · ${STEPS.length} steps</span></button><button class="btn o" data-nav="quick-1">Quick demo <span class="sub">${QUICK.length} steps · 5 min</span></button></div>`;
+      <div class="nav2 col"><button class="btn big story" data-nav="story"><span class="play">▶</span>Watch the story <span class="sub">Budi’s case, start to finish · 3 min</span></button><button class="btn big" data-nav="tour-1">Start the demo <span class="sub">All ${STOPS.length} features · ${TOUR.length} steps · about 9 min</span></button><button class="btn o" data-nav="quick-1">Quick demo <span class="sub">${QUICK.length} steps · 5 min</span></button></div>`;
   } else if (mode === 'end') {
     h = `<p class="eyebrow">End of demo</p><h2 class="t1">That is the whole system.</h2>
       <p class="lead">One chain from a measurement to a food package, with a health worker deciding at every step.</p>
       <div class="split"><div><b>Built and tested</b><span>App, WHO engine, risk model, triage rules, Kader, health office and doctor views, locker logic, FHIR demo portal</span></div><div><b>Simulated</b><span>Physical locker, posyandu population, Puskesmas link. Drones are future work.</span></div></div>
       <div class="nav2 col"><button class="btn" data-nav="tour-1">Restart the demo</button><button class="btn o" data-nav="explore-roles">Explore freely</button></div>`;
   } else {
-    const tour = mode !== 'explore', q = seq(), stp = tour ? STEPS[q[pos]] : null, mine = STEPS.filter(x => x.si === cur), k = tour ? mine.findIndex(x => x.id === stp.id) : -1;
+    const tour = mode !== 'explore', q = seq(), stp = tour ? STEPS[q[pos]] : null, mine = tour ? q.map(i => STEPS[i]).filter(x => x.si === cur) : STEPS.filter(x => x.si === cur), k = tour ? mine.findIndex(x => x.id === stp.id) : -1;
     const ok = tour && !!done[stp.id], last = tour && pos + 1 >= q.length;
     h = `<p class="eyebrow">Feature ${cur + 1} of ${STOPS.length} · ${esc(CH[s.grp])} · ${esc(s.who)}</p><h2 class="t1">${esc(s.title)}</h2>
       <p class="lead">${esc(PITCH[s.id] ? PITCH[s.id][0] : s.lead)}</p>${keyBox(s)}`;
@@ -893,18 +899,18 @@ function coach() {
     else h += `<div class="try"><div class="trh"><span>Try it in the phone</span></div><ol class="tl">${s.tasks.map(([id, t]) => `<li class="${done[id] ? 'dn' : ''}">${esc(t)}</li>`).join('')}</ol></div>`;
     h += `<details><summary>Details for questions</summary><div class="hood"><p class="small">${esc(s.lead)}</p>${s.hood}<div class="ask">${s.ask}</div>${s.shots.length ? '<button class="btn o s" data-shots>Real app screens from the thesis</button>' : ''}</div></details>`;
     if (tour) h += `<div class="nav2"><button class="btn o" data-nav="${pos ? mode + '-' + pos : 'welcome'}">← Back</button><span class="count">${pos + 1} / ${q.length}</span><button class="btn ${ok ? 'pulse' : ''}" data-nav="${last ? 'end' : mode + '-' + (pos + 2)}">${last ? 'Finish' : 'Next'} →</button></div>`;
-    else h += `<div class="nav2"><button class="btn o" data-nav="explore-${STOPS[(cur + STOPS.length - 1) % STOPS.length].id}">← Previous</button><button class="lnk" data-nav="tour-${STEPS.findIndex(x => x.si === cur) + 1}">Guide me</button><button class="btn" data-nav="explore-${STOPS[(cur + 1) % STOPS.length].id}">Next feature →</button></div>`;
+    else h += `<div class="nav2"><button class="btn o" data-nav="explore-${STOPS[(cur + STOPS.length - 1) % STOPS.length].id}">← Previous</button><button class="lnk" data-nav="${tourAt(cur)}">Guide me</button><button class="btn" data-nav="explore-${STOPS[(cur + 1) % STOPS.length].id}">Next feature →</button></div>`;
   }
   c.innerHTML = h; c.scrollTop = 0; requestAnimationFrame(fit);
 }
 
 function menu(open) {
   const el = $('menu'); if (!open) { el.hidden = true; return; }
-  let h = `<div class="panel"><div class="mhead"><h2 class="big" style="margin:0">All ${STEPS.length} steps</h2><button class="icb" data-menu-close aria-label="Close">✕</button></div><p class="mu">Jump anywhere. <span class="qk">Q</span> marks the ${QUICK.length}-step quick tour. Feature names open explore mode.</p><div class="mgrid">`;
+  let h = `<div class="panel"><div class="mhead"><h2 class="big" style="margin:0">All ${STOPS.length} features</h2><button class="icb" data-menu-close aria-label="Close">✕</button></div><p class="mu">Jump anywhere. Numbered steps are the ${TOUR.length}-step demo (about 9 min); the others are extras to try in explore mode. <span class="qk">Q</span> marks the ${QUICK.length}-step quick tour. Feature names open explore mode.</p><div class="mgrid">`;
   Object.entries(CH).forEach(([g, name]) => {
     h += `<div class="mcol"><span class="lab acc">${esc(name)}</span>`;
     STOPS.forEach((s, si) => { if (s.grp !== g) return; h += `<button class="mstop head" data-nav="explore-${s.id}">${esc(s.title.split(':')[0])}</button>`;
-      STEPS.forEach((t, i) => { if (t.si !== si) return; h += `<button class="mstop ${(mode === 'tour' && i === pos) ? 'on' : ''} ${done[t.id] ? 'dn' : ''}" data-nav="tour-${i + 1}"><span class="mono">${i + 1}</span>${esc(t.txt.length > 64 ? t.txt.slice(0, 62) + '…' : t.txt)}${QUICK.includes(i) ? '<span class="qk">Q</span>' : ''}</button>`; }); });
+      STEPS.forEach((t, i) => { if (t.si !== si) return; const n = TOUR.indexOf(i) + 1; h += `<button class="mstop ${(mode === 'tour' && n && n - 1 === pos) ? 'on' : ''} ${done[t.id] ? 'dn' : ''} ${n ? '' : 'xtra'}" data-nav="${n ? 'tour-' + n : 'explore-' + s.id}"><span class="mono">${n || '+'}</span>${esc(t.txt.length > 64 ? t.txt.slice(0, 62) + '…' : t.txt)}${QUICK.includes(i) ? '<span class="qk">Q</span>' : ''}</button>`; }); });
     h += '</div>';
   });
   el.innerHTML = h + '</div></div>'; el.hidden = false;
@@ -1053,7 +1059,7 @@ document.addEventListener('click', e => {
 });
 $('app').addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const [a, ...rest] = el.dataset.a.split(':'); const v = rest.join(':');
   if (a === 'speak') { speak(el.dataset.t); tick('n_listen'); return; }
-  if (a === 'go') { e.stopPropagation(); const si = STOPS.findIndex(s => s.id === v); if (si < 0) return; if (mode === 'tour') go('tour-' + (STEPS.findIndex(x => x.si === si) + 1)); else go('explore-' + v); return; }
+  if (a === 'go') { e.stopPropagation(); const si = STOPS.findIndex(s => s.id === v); if (si < 0) return; if (mode === 'tour') go(tourAt(si)); else go('explore-' + v); return; }
   const s = STOPS[cur]; if (s.act) s.act(a, v, el); });
 function setK(path, raw, type) { const [o, k] = path.split('.'); let v = raw; if (type === 'number' || type === 'range') v = raw === '' ? (o === 'r' ? null : '') : parseFloat(raw); else if (o === 'r') v = raw === '' ? null : +raw; st[o][k] = v; }
 $('app').addEventListener('input', e => { const el = e.target.closest('[data-k]'); if (!el) return; setK(el.dataset.k, el.value, el.type); const s = STOPS[cur]; if (s.onk) s.onk(el.dataset.k); if (s.upd && el.tagName !== 'TEXTAREA' && !/^(n|k|su|dr)\./.test(el.dataset.k)) s.upd(); spot(); });

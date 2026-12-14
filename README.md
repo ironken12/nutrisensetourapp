@@ -25,10 +25,10 @@ python3 -m http.server 8000
 | --- | --- |
 | Home | One-line pitch and the four users |
 | Story | A self-playing, cinematic walk through one child's case (about 2 minutes): the phone taps, drags and types by itself while a strip shows the case moving from the mother to the Kader, health office, doctor and locker. Space pauses, arrows step, Esc opens the current feature to try |
-| Demo | All 21 features in 69 steps, each with a spotlight in the phone and one thing to try |
+| Demo | All 21 features in 26 steps, under 10 minutes: one or two key things to try per feature, each with a spotlight in the phone. The other 43 steps stay in explore mode and the step menu |
 | Quick | The 10 steps that matter most for judges, about 5 minutes |
 | Explore | Use any feature freely, with its details beside the phone |
-| All steps | Jump to any step, grouped by chapter |
+| All steps | Jump to any step, grouped by chapter. Numbered steps are the 10-minute demo; “+” steps are extras |
 
 Left and right arrow keys move between steps, so a presentation clicker works. Esc switches from the guided tour to explore mode. The button at the top right enters full screen.
 
