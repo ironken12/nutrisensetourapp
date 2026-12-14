@@ -248,7 +248,7 @@ const STOPS = [
   title: 'Growth line and the 2T flag', lead: 'Every weighing is kept, so the app can see a growth line falling behind and a child who does not gain enough weight at two weighings in a row (2T), which the Buku KIA treats as a reason to refer.',
   tasks: [['g_2t', 'See the 2T flag on Budi’s last two weighings'], ['g_fix', 'Drag this month’s weight up until 2T clears'], ['g_line', 'Drag the length and watch the dot move against the WHO bands']],
   hood: '<p>T = weight gain below the minimum for the age (Kenaikan Berat Minimal, 200 g a month from 11 months). Two in a row is 2T, which Table 4.9 treats as high on its own.</p><p>The chart draws the WHO −3, −2, 0 and +2 SD height-for-age curves from the same LMS tables as the engine.</p>',
-  ask: '<strong>Why does 2T alone make a child high?</strong>A growth plateau is a red flag before height falls below −2 SD. The paediatric feedback in Section 5.3.5 said the same.',
+  ask: '<strong>Why does 2T alone make a child high?</strong>A growth plateau is a red flag before height falls below −2 SD. The clinical feedback in Section 5.3.5 said the same.',
   shots: ['growth', 'followup'],
   W: [10.1, 10.35, 10.6, 10.65, 10.7],
   H: [78.6, 79.2, 79.8, 80.3, 80.7],
@@ -305,7 +305,7 @@ const STOPS = [
 /* 6 */ { id: 'triage', grp: 'Family', tab: 'kader:1', at: 'Triase', who: 'System, seen by Kader',
   title: 'Triage: measured rules can only raise the level', lead: 'The model scores every child. Then the rules from Table 4.9 look at what was measured and reported. They can raise the level and add a reason, but never lower what the model or a measurement says.',
   tasks: [['t_raise', 'Set the model to “rendah” with HAZ below −2 and see the rules raise it to high'], ['t_em', 'Report a danger sign and see it jump to emergency'], ['t_keep', 'Set the model to “tinggi” with normal measurements: it stays high'], ['t_nopkg', 'Make a medium child from the model alone: a Kader visit, but no food package']],
-  hood: '<p>High: HAZ &lt; −2, WHZ &lt; −2 or MUAC &lt; 12.5 cm, oedema, 2T, a danger sign, or model P ≥ 0.4218. Medium: HAZ −2 to −1, 1T, or model P ≥ 0.2837. Danger signs and oedema mean go to the Puskesmas now.</p><p>A food package needs a growth problem the measurements show, or a high level, and an officer’s approval. In the first workflow run the code did not follow this table; after the fix all four synthetic cases passed.</p>',
+  hood: '<p>High: HAZ &lt; −2, WHZ &lt; −2 or MUAC &lt; 12.5 cm, oedema, 2T, a danger sign, or model P ≥ 0.4218. Medium: HAZ −2 to −1, 1T, or model P ≥ 0.2837. Danger signs and oedema mean go to the Puskesmas now.</p><p>A food package needs a growth problem the measurements show, or a high level, and an officer’s approval. In the first workflow run two cases did not follow this table; after the rules and expected paths were revised, all four synthetic cases passed.</p>',
   ask: '<strong>Doesn’t this create a lot of work for Kaders?</strong>The simulation says about 6.8 to 7.7 home visits per Kader a month. Seeing medium children at the next posyandu instead cuts that to 3.6 to 5.2.',
   shots: ['growth', 'nuri'],
   render() { const t = st.t; return `<div class="c" id="t-out"></div>
@@ -331,7 +331,7 @@ const STOPS = [
 /* 7 */ { id: 'symptom', grp: 'Family', tab: 'ibu:0', at: 'Cek gejala', who: 'Mother',
   title: 'Symptom check: danger signs first', lead: 'Danger signs sit at the top in red. One tap gives an urgent warning with the nearest Puskesmas, 119 and the Kader. Common symptoms give preliminary guidance, labelled as not a diagnosis. The list changes with the child’s age.',
   tasks: [['s_tile', 'Tap a danger sign to see the urgent warning'], ['s_infant', 'Switch to the 6-week-old and find “Demam pada bayi di bawah 3 bulan”'], ['s_text', 'Type “bayi saya umur 6 minggu badannya panas” (or “napas cepat”) and press Periksa'], ['s_guide', 'Pick a common symptom and open the preliminary guidance']],
-  hood: '<p>WHO IMCI general danger signs, plus six added in December 2026 after the paediatric feedback: lower chest indrawing, grunting or harsh breathing, bluish or very pale skin, dehydration, inconsolable crying and fever under 3 months (only shown under 91 days). Under 60 days the young-infant signs apply too.</p><p>The free-text check reads Indonesian and English and ignores negations (“tidak sesak”) and look-alikes (“baju biru”). In the app an AI reading is merged with keyword rules by union, so an AI miss can never hide a danger sign. This tour uses the keyword part only.</p>',
+  hood: '<p>WHO IMCI general danger signs, plus six added in December 2026 after the clinical feedback (Section 5.3.5): lower chest indrawing, grunting or harsh breathing, bluish or very pale skin, dehydration, inconsolable crying and fever under 3 months (only shown under 91 days). Under 60 days the young-infant signs apply too.</p><p>The free-text check reads Indonesian and English and ignores negations (“tidak sesak”) and look-alikes (“baju biru”). In the app an AI reading is merged with keyword rules by union, so an AI miss can never hide a danger sign. This tour uses the keyword part only.</p>',
   ask: '<strong>What if the app misses a danger sign?</strong>Danger tiles are always visible and need no typing, and rules and AI are combined so either one can raise the alarm. It is guidance, not diagnosis: the call buttons come first.',
   shots: ['symptom', 'h3', 'h1'],
   render() { const s = st.s, d = AGE_D[s.age], list = [...DS_BASE, ...DS_NEW.map(x => [...x, 1]), ...(d < 91 ? [[...DS_FEVER, 1]] : []), ...(d < 60 ? DS_YOUNG : [])];
@@ -597,7 +597,7 @@ const STOPS = [
   title: 'Kader: visit priorities', lead: 'The Kader opens the app to a list of children sorted by urgency, each with the reason in plain words. She visits, writes a note, chooses whether the family sees it, and marks the visit done.',
   tasks: [['k_open', 'Open the most urgent case'], ['k_note', 'Write a note and share it with the family'], ['k_done', 'Mark a visit done and see the list re-sort']],
   hood: '<p>Order: emergency, then high, then medium, then routine. Notes from health workers reach the family only when the worker shares them. A Kader cannot lower a high-risk result; only a doctor or health officer can.</p><p>The Kader can also register a pregnant mother (name, phone, village, last period or weeks pregnant) in Figure 5.2.</p>',
-  ask: '<strong>Do Kaders have time for this?</strong>Five Kaders per posyandu; the simulation puts visits at about 7 per Kader a month under the current rules. Their transport (Rp 845,000–968,000 a month) is the largest running cost, not the technology.',
+  ask: '<strong>Do Kaders have time for this?</strong>Five Kaders per posyandu; the simulation puts visits at about 7 per Kader a month under the current rules. Their transport (Rp 845,000–967,500 a month) is the largest running cost, not the technology.',
   shots: ['kader', 'kader_reg'],
   render() { const k = st.k, list = KASES.filter(c => !k.done.includes(c.id)).sort((a, b) => RANK[b.lv] - RANK[a.lv]), doneL = KASES.filter(c => k.done.includes(c.id));
     const c = k.open && KASES.find(x => x.id === k.open);
@@ -619,7 +619,7 @@ const STOPS = [
 /* 17 */ { id: 'office', grp: 'Health workers', tab: 'dinkes:0', at: 'Dasbor Dinkes', who: 'Health officer (Dinkes)',
   title: 'Health office: map, approvals, model', lead: 'The officer sees the area at a glance: a heat map of NTT districts with the 2024 survey figure for each, the supply requests waiting for approval, and a panel showing how well the risk model performs.',
   tasks: [['d_map', 'Tap the district with the highest stunting'], ['d_ok', 'Approve a package request from the suggested locker'], ['d_model', 'Open the model performance panel']],
-  hood: '<p>District figures are SSGI 2024 total stunting (severe plus moderate) for NTT’s 22 districts, from 25.0% in Nagekeo to 56.8% in Timor Tengah Selatan. In the app each village sits next to its district’s figure, with source and year shown.</p><p>Supply routes: the suggested locker has stock and is near the family; lockers without stock or more than 12 km away are marked unlikely.</p>',
+  hood: '<p>District figures are SSGI 2024 total stunting (severe plus moderate) for 21 of NTT’s 22 districts (Malaka is not yet reported), from 25.0% in Nagekeo to 56.8% in Timor Tengah Selatan. In the app each village sits next to its district’s figure, with source and year shown.</p><p>Supply routes: the suggested locker has stock and is near the family; lockers without stock or more than 12 km away are marked unlikely.</p>',
   ask: '<strong>Who decides who gets food?</strong>The rules propose, the officer approves. Supplies are mostly already funded through PMT lokal (DAK non-fisik); the system decides who gets them, it does not add new spending.',
   shots: ['office', 'office_model', 'h2'],
   render() { const d = st.d, ds = DATA.districts.slice().sort((a, b) => a[0].localeCompare(b[0]));
@@ -780,11 +780,11 @@ function placeCoach() {}
 const PITCH = {
   roles: ['One app for four people: mothers, Kaders, health officers and doctors. Each sees only their part.', '4 roles', 'sharing one record per child'],
   signup: ['Nothing about the child is saved until the mother agrees, and each kind of sharing is its own switch.', '4 switches', 'consent first, 2 of them required'],
-  measure: ['A picture guide helps the mother measure, and the WHO engine turns the numbers into plain words.', 'r = 0.99', 'match with 39,853 real posyandu records'],
+  measure: ['A picture guide helps the mother measure, and the WHO engine turns the numbers into plain words.', 'r = 0.988', 'match with 39,853 real posyandu records'],
   growth: ['Every weighing is kept, so the app spots a child who stops gaining weight twice in a row (2T).', '2T', 'two weighings without gain means refer'],
   risk: ['It asks about the family, not the child’s height, so it can flag risk before the child is ever measured.', 'AUC 0.727', 'in a province the model never saw'],
   triage: ['The measured rules can raise the model’s level but never lower it, then the app says exactly what to do.', 'Only up', 'rules never lower a risk level'],
-  symptom: ['Danger signs come first, one tap shows where to go now, and the list changes with the child’s age.', '13 signs', '6 added after paediatric feedback'],
+  symptom: ['Danger signs come first, one tap shows where to go now, and the list changes with the child’s age.', '13 signs', '6 added after clinical feedback'],
   nuri: ['Next steps are ordered by urgency and can be read aloud; Nuri answers feeding questions and catches danger signs.', 'Read aloud', 'for mothers who prefer listening'],
   meals: ['Meals are logged by food group using NTT foods, counting toward the WHO target for a varied diet.', '5 of 8', 'food groups a day (WHO)'],
   scan: ['A photo of the kitchen becomes the most nutritious easy dish for the child’s age, with what to buy and the recipe.', '40 recipes', 'each with a picture of the dish'],
