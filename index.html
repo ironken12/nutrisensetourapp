@@ -86,11 +86,12 @@ body[data-mode=story] #story{display:block}
 body:not([data-mode=story]) .finger{display:none}
 .rip{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;box-shadow:0 0 0 3px rgba(91,76,219,.8);animation:rip .7s ease-out forwards}
 @keyframes rip{from{transform:scale(.6);opacity:1}to{transform:scale(2.3);opacity:0}}
-.hl{position:absolute;z-index:8;border-radius:16px;pointer-events:none;box-shadow:0 0 0 3px #5B4CDB,0 0 0 9px rgba(91,76,219,.22);animation:hl 1.6s ease forwards}
+.s-ring{position:absolute;z-index:8;border-radius:16px;pointer-events:none;box-shadow:0 0 0 3px #5B4CDB,0 0 0 9px rgba(91,76,219,.22);animation:hl 1.6s ease forwards}
 @keyframes hl{0%{opacity:0;transform:scale(1.04)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
 .btn.story{background:#0B0A12;color:#fff;box-shadow:0 0 0 1px rgba(91,76,219,.5),0 12px 30px -12px rgba(91,76,219,.8)}
 .btn.story .play{width:26px;height:26px;border-radius:50%;background:#5B4CDB;display:grid;place-items:center;font-size:11px}
 @media(max-width:899px){.s-cap{top:auto;bottom:86px;transform:none;width:auto;right:16px}.s-h{font-size:26px}.s-sub,.s-rail span{display:none}.s-rail{width:calc(100% - 64px)}.s-stat b{font-size:30px}.s-bar{display:none}}
+.typ{display:inline-flex;gap:5px;padding:4px 2px}.typ i{width:7px;height:7px;border-radius:50%;background:#8a80d8;animation:typ 1s infinite ease-in-out}.typ i:nth-child(2){animation-delay:.15s}.typ i:nth-child(3){animation-delay:.3s}@keyframes typ{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
 </style>
 </head>
 <body data-mode="welcome">
