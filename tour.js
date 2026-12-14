@@ -152,9 +152,9 @@ function triageOf(t) {
   const fin = RANK[meas] >= RANK[t.model] ? meas : t.model;
   const why = [];
   if (t.dang) why.push('Tanda bahaya dilaporkan'); if (t.oed) why.push('Bengkak kedua kaki');
-  if (t.haz < -2) why.push('TB/U ' + r2(t.haz) + ' (di bawah −2 SD)'); else if (t.haz < -1) why.push('TB/U ' + r2(t.haz) + ' (antara −2 dan −1 SD)');
-  if (t.whz < -2) why.push('BB/TB ' + r2(t.whz) + ' (kurus)'); if (t.muac < 12.5) why.push('LiLA ' + r1(t.muac) + ' cm (< 12,5)');
-  if (t.tt !== 'none') why.push(t.tt + ': berat tidak naik');
+  if (t.haz < -2) why.push('anak pendek untuk umurnya (stunting)'); else if (t.haz < -1) why.push('tinggi anak hampir di batas pendek');
+  if (t.whz < -2) why.push('anak kurus untuk tingginya'); if (t.muac < 12.5) why.push('lengan atas kecil (' + r1(t.muac).replace('.', ',') + ' cm), tanda kurus');
+  if (t.tt !== 'none') why.push(t.tt === '2T' ? 'berat tidak naik 2 bulan berturut-turut' : 'berat tidak naik bulan ini');
   const raised = RANK[meas] > RANK[t.model];
   const acts = [];
   if (fin === 'emergency') acts.push('Segera bawa anak ke Puskesmas atau rumah sakit terdekat sekarang.', 'Tetap berikan ASI atau minum sedikit-sedikit tapi sering selama perjalanan.');
@@ -168,7 +168,7 @@ function triageOf(t) {
   const pkg = growth || fin === 'high';
   const sup = [];
   if (t.diar) sup.push(['1× Oralit + Zinc', false]);
-  if (sev) sup.push(['2× RUTF (7 hari)', true]); else if (wast || fin === 'high') sup.push(['2× Paket PMT biskuit (7 hari)', false]); else if (fin === 'medium' && pkg) sup.push(['1× Paket PMT biskuit (7 hari)', false]);
+  if (sev) sup.push(['2× Makanan terapi gizi buruk (RUTF), 7 hari', true]); else if (wast || fin === 'high') sup.push(['2× Biskuit makanan tambahan (PMT), 7 hari', false]); else if (fin === 'medium' && pkg) sup.push(['1× Biskuit makanan tambahan (PMT), 7 hari', false]);
   if (pkg && RANK[fin] >= 1 && fin !== 'emergency') sup.push(['1× Bubuk daun kelor 100 g', false]);
   if (sup.length && fin !== 'emergency') acts.splice(1, 0, 'Paket gizi disiapkan di loker N.E.X.U.S. terdekat setelah disetujui petugas.');
   const who = fin === 'emergency' || fin === 'high' ? 'Kader, petugas dan dokter' : fin === 'medium' ? 'Kader' : 'Tidak ada';
@@ -252,7 +252,7 @@ const STOPS = [
   shots: ['growth', 'followup'],
   W: [10.1, 10.35, 10.6, 10.65, 10.7],
   H: [78.6, 79.2, 79.8, 80.3, 80.7],
-  render() { const g = st.g; return `<div class="c"><div class="row" style="justify-content:space-between"><b>Budi · 2 th 2 bln · laki-laki</b><span id="g-pill" style="flex:none"></span></div><svg id="g-ch" style="width:100%;height:210px;display:block;margin-top:8px"></svg><p class="mut" style="margin:4px 0 0">Garis WHO: −3, −2, 0, +2 SD. Titik ungu: Budi.</p></div>
+  render() { const g = st.g; return `<div class="c"><div class="row" style="justify-content:space-between"><b>Budi · 2 th 2 bln · laki-laki</b><span id="g-pill" style="flex:none"></span></div><svg id="g-ch" style="width:100%;height:210px;display:block;margin-top:8px"></svg><p class="mut" style="margin:4px 0 0">Titik ungu: tinggi Budi. Garis tengah (0) = tinggi rata-rata anak seumurnya menurut WHO. Di bawah garis −2 = pendek (stunting), di bawah −3 = sangat pendek.</p></div>
     <div class="c"><h5>Penimbangan bulan ini (26 bln)</h5><label class="fld">Berat: <span id="g-wv"></span><input id="g-w" type="range" min="10.2" max="11.4" step="0.05" data-k="g.w" value="${g.w}"></label><label class="fld">Tinggi: <span id="g-hv"></span><input id="g-h" type="range" min="76" max="92" step="0.1" data-k="g.h" value="${g.h}"></label></div><div class="c" id="g-wt"></div>`; },
   upd() { const g = st.g, W = [...this.W, +g.w], H = [...this.H, +g.h], A = [21, 22, 23, 24, 25, 26];
     $('g-wv').textContent = r1(+g.w) + ' kg'; $('g-hv').textContent = r1(+g.h) + ' cm';
@@ -260,8 +260,8 @@ const STOPS = [
     const two = T_[4] && T_[5], one = !two && T_[5];
     const haz = zscores('male', 26, +g.w, +g.h, 'standing').haz;
     if (two) tick('g_2t'); if (!two && done.g_2t) tick('g_fix');
-    $('g-pill').innerHTML = two ? pill('high', '2T · butuh tindak lanjut') : one ? pill('medium', '1T · perlu perhatian') : pill(haz < -2 ? 'high' : haz < -1 ? 'medium' : 'low', haz < -2 ? 'Pendek untuk umurnya' : haz < -1 ? 'Perlu perhatian' : 'Tumbuh baik');
-    $('g-wt').innerHTML = '<h5>Riwayat berat</h5>' + W.map((w, i) => `<div class="sw"><span>${A[i]} bln</span><span><b>${r1(w)} kg</b> ${i ? `<span class="mut">(${w - W[i - 1] >= 0 ? '+' : ''}${Math.round((w - W[i - 1]) * 1000)} g)</span> ${T_[i] ? '<span class="pill p-med">T</span>' : '<span class="pill p-low">N</span>'}` : ''}</span></div>`).join('') + `<p class="mut">N = naik cukup, T = tidak naik cukup (kurang dari 200 g).</p>`;
+    $('g-pill').innerHTML = two ? pill('high', 'Berat tidak naik 2 bulan') : one ? pill('medium', 'Berat tidak naik bulan ini') : pill(haz < -2 ? 'high' : haz < -1 ? 'medium' : 'low', haz < -2 ? 'Pendek untuk umurnya' : haz < -1 ? 'Perlu perhatian' : 'Tumbuh baik');
+    $('g-wt').innerHTML = '<h5>Riwayat berat</h5>' + W.map((w, i) => `<div class="sw"><span>${A[i]} bln</span><span><b>${r1(w)} kg</b> ${i ? `<span class="mut">(${w - W[i - 1] >= 0 ? '+' : ''}${Math.round((w - W[i - 1]) * 1000)} g)</span> ${T_[i] ? '<span class="pill p-med">T</span>' : '<span class="pill p-low">N</span>'}` : ''}</span></div>`).join('') + `<p class="mut">N = naik cukup. T = tidak naik cukup (kurang dari 200 g sebulan). Dua T berturut-turut (2T) perlu diperiksa.</p>`;
     const s = $('g-ch'), w = s.clientWidth || 320, h = s.clientHeight || 210, L = 28, Rr = 8, Tp = 8, B = 22, x0 = 12, x1 = 36, y0 = 70, y1 = 100;
     const X = a => L + (a - x0) / (x1 - x0) * (w - L - Rr), Y = v => Tp + (1 - (v - y0) / (y1 - y0)) * (h - Tp - B);
     const curve = z => { let d = ''; for (let a = x0; a <= x1; a += 0.5) { const p = lms((a < 24 ? 'lfa_' : 'hfa_') + 'male', a); d += (d ? 'L' : 'M') + X(a).toFixed(1) + ' ' + Y(valAt(p[0], p[1], p[2], z)).toFixed(1); } return d; };
@@ -309,23 +309,31 @@ const STOPS = [
   ask: '<strong>Doesn’t this create a lot of work for Kaders?</strong>The simulation says about 6.8 to 7.7 home visits per Kader a month. Seeing medium children at the next posyandu instead cuts that to 3.6 to 5.2.',
   shots: ['growth', 'nuri'],
   render() { const t = st.t; return `<div class="c" id="t-out"></div>
-    <div class="c"><h5>Hasil model (data keluarga)</h5>${seg([['low', 'Rendah'], ['medium', 'Sedang'], ['high', 'Tinggi']], t.model, 'model')}
-    <label class="fld">TB/U (HAZ): <span id="t-hv"></span><input id="t-haz" type="range" min="-4" max="2" step="0.1" data-k="t.haz" value="${t.haz}"></label>
-    <label class="fld">BB/TB (WHZ): <span id="t-wv"></span><input id="t-whz" type="range" min="-4" max="2" step="0.1" data-k="t.whz" value="${t.whz}"></label>
-    <label class="fld">LiLA (cm): <span id="t-mv"></span><input id="t-muac" type="range" min="10" max="16" step="0.1" data-k="t.muac" value="${t.muac}"></label>
-    <h5>Kenaikan berat</h5>${seg([['none', 'Naik (N)'], ['1T', '1T'], ['2T', '2T']], t.tt, 'tt')}
-    <div class="sw"><span>Tanda bahaya dilaporkan</span>${tg(t.dang, 'dang')}</div><div class="sw"><span>Bengkak kedua kaki</span>${tg(t.oed, 'oed')}</div><div class="sw"><span>Diare</span>${tg(t.diar, 'diar')}</div>
-    <button class="ab ghost" type="button" data-a="normal">Ukuran normal (HAZ 0, WHZ 0)</button></div>`; },
+    <div class="c"><h5>Coba sendiri: ubah keadaan anak</h5><p class="hint" style="margin:0 0 12px">Ini contoh, bukan data anak Anda. Geser atau ketuk, lalu lihat hasil di atas berubah.</p>
+    <h5>1. Tebakan AI dari data keluarga</h5><p class="hint">Sebelum anak diukur, AI menebak risiko stunting dari data keluarga, misalnya berat lahir, air bersih dan jamban.</p>${seg([['low', 'Rendah'], ['medium', 'Sedang'], ['high', 'Tinggi']], t.model, 'model')}
+    <h5>2. Hasil ukur di Posyandu</h5>
+    <label class="fld"><span>📏 Tinggi badan dibanding anak seumurnya</span><span id="t-hv"></span><input id="t-haz" type="range" min="-4" max="2" step="0.1" data-k="t.haz" value="${t.haz}" aria-label="Tinggi badan dibanding anak seumurnya"><span class="hint">Tengah (0) = sama dengan rata-rata. Makin ke kiri, makin pendek. Di bawah −2 = stunting.</span></label>
+    <label class="fld"><span>⚖️ Berat badan dibanding tingginya</span><span id="t-wv"></span><input id="t-whz" type="range" min="-4" max="2" step="0.1" data-k="t.whz" value="${t.whz}" aria-label="Berat badan dibanding tingginya"><span class="hint">Apakah anak terlalu kurus untuk tingginya. Di bawah −2 = kurus.</span></label>
+    <label class="fld"><span>💪 Lingkar lengan atas (LiLA)</span><span id="t-mv"></span><input id="t-muac" type="range" min="10" max="16" step="0.1" data-k="t.muac" value="${t.muac}" aria-label="Lingkar lengan atas"><span class="hint">Diukur Kader dengan pita di lengan atas. Di bawah 12,5 cm = kurus.</span></label>
+    <h5>3. Apakah berat badan naik?</h5><p class="hint">Dari penimbangan tiap bulan. Anak 11 bulan ke atas perlu naik minimal 200 g sebulan.</p>${seg([['none', 'Naik'], ['1T', '1 bln tidak'], ['2T', '2 bln tidak']], t.tt, 'tt')}
+    <h5>4. Keluhan saat ini</h5>
+    <div class="sw"><span>🚨 Tanda bahaya<br><span class="hint">kejang, tidak bisa minum atau menyusu, sesak napas, sangat lemas</span></span>${tg(t.dang, 'dang')}</div><div class="sw"><span>🦶 Kedua kaki bengkak<br><span class="hint">bisa tanda gizi buruk berat</span></span>${tg(t.oed, 'oed')}</div><div class="sw"><span>💧 Diare (mencret)</span>${tg(t.diar, 'diar')}</div>
+    <button class="ab ghost" type="button" data-a="normal">Kembalikan ke anak sehat</button></div>`; },
   upd() { const t = st.t, o = triageOf(t);
-    $('t-hv').textContent = r2(+t.haz); $('t-wv').textContent = r2(+t.whz); $('t-mv').textContent = r1(+t.muac) + ' cm';
+    const sk = z => (z > 0 ? '+' : '') + z.toFixed(1).replace('.', ',').replace('-', '−');
+    const zw = (z, bad, mid) => z < -3 ? pill('high', bad + ' sekali') : z < -2 ? pill('high', bad) : z < -1 && mid ? pill('medium', mid) : pill('low', 'Normal');
+    $('t-hv').innerHTML = zw(+t.haz, 'Pendek (stunting)', 'Hampir pendek').replace('Pendek (stunting) sekali', 'Sangat pendek') + ` <span class="mut">skor ${sk(+t.haz)}</span>`;
+    $('t-wv').innerHTML = zw(+t.whz, 'Kurus', '').replace('Kurus sekali', 'Sangat kurus') + ` <span class="mut">skor ${sk(+t.whz)}</span>`;
+    $('t-mv').innerHTML = (+t.muac < 11.5 ? pill('high', 'Sangat kurus') : +t.muac < 12.5 ? pill('high', 'Kurus') : pill('low', 'Normal')) + ` <span class="mut">${r1(+t.muac).replace('.', ',')} cm</span>`;
     if (t.model === 'low' && o.fin === 'high' && t.haz < -2) tick('t_raise'); if (o.fin === 'emergency') tick('t_em');
     if (t.model === 'high' && o.meas === 'low') tick('t_keep'); if (o.pkgBlocked && t.model === 'medium' && o.meas === 'low') tick('t_nopkg');
-    $('t-out').innerHTML = `<div class="row" style="justify-content:space-between"><h5 style="margin:0">Hasil triase</h5><span style="flex:none">${pill(o.fin, { emergency: 'Darurat', high: 'Tinggi', medium: 'Sedang', low: 'Rendah' }[o.fin])}</span></div>
-      <p class="mut" style="margin:6px 0">Model: <b>${{ low: 'rendah', medium: 'sedang', high: 'tinggi' }[t.model]}</b> · Pengukuran: <b>${{ low: 'normal', medium: 'sedang', high: 'tinggi', emergency: 'darurat' }[o.meas]}</b></p>
-      ${o.raised ? `<p style="margin:0 0 6px;color:#c46a10;font-weight:700;font-size:14px">↑ Dinaikkan oleh aturan: ${esc(o.why.join('; '))}</p>` : o.why.length ? `<p class="mut" style="margin:0 0 6px">${esc(o.why.join('; '))}</p>` : ''}
+    $('t-out').innerHTML = `<div class="row" style="justify-content:space-between"><h5 style="margin:0">Tingkat risiko anak</h5><span style="flex:none">${pill(o.fin, { emergency: 'Darurat', high: 'Tinggi', medium: 'Sedang', low: 'Rendah' }[o.fin])}</span></div>
+      <p class="mut" style="margin:6px 0">Tebakan AI: <b>${{ low: 'rendah', medium: 'sedang', high: 'tinggi' }[t.model]}</b> · Hasil ukur dan keluhan: <b>${{ low: 'normal', medium: 'perlu dipantau', high: 'bermasalah', emergency: 'darurat' }[o.meas]}</b></p>
+      ${o.raised ? `<p style="margin:0 0 6px;color:#c46a10;font-weight:700;font-size:14px">↑ Dinaikkan karena ${esc(o.why.join('; '))}</p>` : o.why.length ? `<p class="mut" style="margin:0 0 6px">Karena ${esc(o.why.join('; '))}</p>` : ''}
+      <p class="hint" style="margin:0 0 4px">Hasil ukur bisa menaikkan tingkat risiko, tetapi tidak pernah menurunkan tebakan AI.</p>
       <h5 style="margin-top:10px">Yang dilakukan</h5><ol style="margin:0;padding-left:18px;font-size:14px">${o.acts.map(a => `<li>${esc(a)}</li>`).join('')}</ol>
-      <h5 style="margin-top:10px">Paket</h5>${o.sup.length ? o.sup.map(([s, d]) => `<div class="sw"><span>${esc(s)}</span>${d ? '<span class="pill p-high">perlu dokter</span>' : '<span class="pill p-unk">perlu persetujuan</span>'}</div>`).join('') : `<p class="mut" style="margin:0">${o.pkgBlocked ? 'Tidak ada paket: risiko sedang dari model saja, pertumbuhan normal.' : 'Tidak ada paket.'}</p>`}
-      <p class="mut" style="margin:8px 0 0">Diberi tahu: ${esc(o.who)}</p>`; },
+      <h5 style="margin-top:10px">Paket bantuan gizi</h5>${o.sup.length ? o.sup.map(([s, d]) => `<div class="sw"><span>${esc(s)}</span>${d ? '<span class="pill p-high">resep dokter</span>' : '<span class="pill p-unk">izin petugas</span>'}</div>`).join('') : `<p class="mut" style="margin:0">${o.pkgBlocked ? 'Belum perlu paket: risiko sedang hanya dari tebakan AI, dan anak tumbuh normal.' : 'Belum perlu paket.'}</p>`}
+      <p class="mut" style="margin:8px 0 0">Yang diberi tahu: ${esc(o.who === 'Tidak ada' ? 'belum ada, cukup Posyandu rutin' : o.who)}</p>`; },
   act(a, v) { const t = st.t; if (a === 'model') t.model = v; if (a === 'tt') t.tt = v; if (a === 'dang') t.dang = !t.dang; if (a === 'oed') t.oed = !t.oed; if (a === 'diar') t.diar = !t.diar; if (a === 'normal') Object.assign(t, { haz: 0, whz: 0, muac: 14, tt: 'none', dang: false, oed: false }); R(); }
 },
 /* 7 */ { id: 'symptom', grp: 'Family', tab: 'ibu:0', at: 'Cek gejala', who: 'Mother',
@@ -490,7 +498,7 @@ const STOPS = [
 },
 /* 12 */ { id: 'kia', grp: 'Family', tab: 'ibu:0', at: 'Buku KIA digital', who: 'Mother',
   title: 'Buku KIA: immunisation, development and breastfeeding', lead: 'The paper Buku KIA, on the phone. Each immunisation, vitamin A capsule and deworming dose has its date and status, with one action. A simple milestone checklist per area comes with play ideas for the week, and for babies under 6 months a daily tick tracks exclusive breastfeeding.',
-  tasks: [['ki_mark', 'Mark a due immunisation as given'], ['ki_dev', 'Answer every milestone in one area'], ['ki_asi', 'Log today for a 3-month-old breastfed baby']],
+  tasks: [['ki_mark', 'Mark a due immunisation as given'], ['ki_all', 'Set the age to 19 months and mark everything due in one tap'], ['ki_dev', 'Answer every milestone in one area'], ['ki_asi', 'Log today for a 3-month-old breastfed baby']],
   hood: '<p>The schedule follows the Buku KIA 2020 (rev. 2023): HB0 at birth to Campak-Rubela 2 at 18 months, a blue vitamin A capsule at 6–11 months then a red one every 6 months, and deworming every 6 months from 12 months. An item is due in its window and overdue after it.</p><p>The development checklist is not a diagnostic test. If a skill is not there yet, the app suggests play and the KPSP check at the posyandu.</p>',
   ask: '<strong>Does it replace the paper book?</strong>No. The Buku KIA stays the family’s record; the app reminds and explains.',
   shots: [],
@@ -498,19 +506,25 @@ const STOPS = [
     const s = st.ki, K = DATA.kia, D = DATA.dev;
     const tabs = seg([['kia', 'Jadwal KIA'], ['dev', 'Perkembangan'], ['asi', 'ASI eksklusif']], s.tab, 'tab');
     if (s.tab === 'kia') {
-      const age = s.age, row = (it, end, label, sub) => { const stt = s.given[it.key] ? 'done' : age >= end ? 'overdue' : age >= it.age ? 'due' : 'upcoming';
+      const age = s.age, open = [], row = (it, end, label, sub) => { const stt = s.given[it.key] ? 'done' : age >= end ? 'overdue' : age >= it.age ? 'due' : 'upcoming';
         const P = { done: ['p-low', 'Sudah'], due: ['p-med', 'Saatnya'], overdue: ['p-high', 'Terlambat'], upcoming: ['p-unk', 'Nanti'] }[stt];
-        return `<div class="sw"><span><b>${esc(label)}</b><br><span class="mut">${esc(sub)}</span></span><span style="text-align:right"><span class="pill ${P[0]}">${P[1]}</span>${stt === 'due' || stt === 'overdue' ? `<br><button class="chip" type="button" data-a="give:${it.key}" style="margin:6px 0 0">Tandai sudah</button>` : ''}</span></div>`; };
+        if (stt === 'due' || stt === 'overdue') open.push([it.key, label + ': ' + sub]);
+        const by = s.given[it.key] === 1 ? '<br><span class="hint">✓ dicatat Kader Martha di Posyandu</span>' : s.given[it.key] === 2 ? '<br><span class="hint">✓ dicatat Bunda</span>' : '';
+        return `<div class="sw"><span><b>${esc(label)}</b><br><span class="mut">${esc(sub)}</span>${by}</span><span style="text-align:right"><span class="pill ${P[0]}">${P[1]}</span>${stt === 'due' || stt === 'overdue' ? `<br><button class="chip" type="button" data-a="give:${it.key}" style="margin:6px 0 0">Tandai sudah</button>` : ''}</span></div>`; };
       const imm = K.imm.map((it, i) => row(it, i + 1 < K.imm.length ? K.imm[i + 1].age : it.age + 2, `Umur ${it.age} bln`, it.vaccines.join(', ')));
       const vita = K.vita.filter(it => it.age <= age + 6).map(it => row(it, it.age + 6, `Vitamin A · ${it.age} bln`, it.dose === 'biru' ? 'kapsul biru' : 'kapsul merah'));
       const worm = K.worm.filter(it => it.age <= age + 6).map(it => row(it, it.age + 6, `Obat cacing · ${it.age} bln`, 'setiap 6 bulan'));
+      const bulk = open.length >= 2 ? `<div class="c" id="ki-bulk" style="background:#edf4ff"><h5>✨ Tidak perlu isi satu per satu</h5><p style="margin:0 0 6px;font-size:14px">Apakah semua ini sudah diberikan sesuai jadwal? Cocokkan dengan Buku KIA kertas Bunda.</p><p class="hint">${open.map(o => '• ' + esc(o[1])).join('<br>')}</p><button class="ab" type="button" data-a="giveall">✓ Ya, tandai semua (${open.length})</button><p class="hint" style="margin:6px 0 0">Yang ternyata belum bisa dibatalkan satu per satu.</p></div>` : '';
       return `${tabs}<div class="c"><h5>Umur anak</h5>${seg([[3, '3 bln'], [10, '10 bln'], [19, '19 bln']], age, 'kage')}</div>
+        ${bulk}<p class="hint" style="margin:0 4px 12px">👩‍⚕️ Kader atau bidan juga bisa mencatat ini untuk Bunda saat Posyandu. Bunda cukup memeriksa.</p>
         <div class="c" id="ki-imm"><h5>Imunisasi</h5>${imm.join('')}</div>${vita.length || worm.length ? `<div class="c"><h5>Vitamin A dan obat cacing</h5>${vita.join('')}${worm.join('')}</div>` : ''}<p class="mut">${esc(K.src)}</p>`;
     }
     if (s.tab === 'dev') {
       const band = [...new Set(D.ms.map(m => m[0]))].filter(b => b <= s.dage).pop();
       const acts = D.act.filter(([a]) => a <= s.dage).pop()[1];
       return `${tabs}<div class="c"><h5>Umur anak</h5>${seg([[9, '9 bln'], [18, '18 bln'], [36, '3 th']], s.dage, 'dage')}<p class="mut" style="margin:0">Tahapan sederhana untuk umur ${band} bulan.</p></div>
+        ${D.ms.some(m => m[0] === band && s.dev[m[2]] == null) ? `<div class="c" id="ki-devall" style="background:#edf4ff"><button class="ab" type="button" data-a="msall">✓ Anak saya sudah bisa semua</button><p class="hint" style="margin:6px 0 0">Yang belum dijawab ditandai “Ya, sudah bisa”. Ubah yang belum bisa di bawah.</p></div>` : ''}
+        <p class="hint" style="margin:0 4px 12px">👩‍⚕️ Ragu? Tanyakan ke Kader saat Posyandu, Kader bisa mengisinya bersama Bunda.</p>
         ${Object.entries(D.dom).map(([dk, [lab, emo]]) => { const items = D.ms.filter(m => m[0] === band && m[1] === dk); const ans = items.map(m => s.dev[m[2]]);
           const stt = ans.every(x => x == null) ? ['p-unk', 'Belum diisi'] : ans.every(x => x === true) ? ['p-low', 'Sesuai umur'] : ans.some(x => x === false) ? ['p-med', 'Ajak main setiap hari'] : ['p-unk', 'Belum lengkap'];
           return `<div class="c" id="ki-${dk}"><div class="row" style="justify-content:space-between"><h5 style="margin:0;flex:none">${emo} ${esc(lab)}</h5><span class="pill ${stt[0]}" style="flex:none">${stt[1]}</span></div>${items.map(m => `<div style="margin-top:8px;font-size:14px">${esc(m[3])}<div class="row" style="margin-top:4px"><button class="chip ${s.dev[m[2]] === true ? 'on' : ''}" type="button" data-a="ms:${m[2]}:1">Ya, sudah bisa</button><button class="chip ${s.dev[m[2]] === false ? 'on' : ''}" type="button" data-a="ms:${m[2]}:0">Belum</button></div></div>`).join('')}</div>`; }).join('')}
@@ -526,7 +540,12 @@ const STOPS = [
   },
   act(a, v) { const s = st.ki;
     if (a === 'tab') { s.tab = v; R(); } if (a === 'kage') { s.age = +v; R(); } if (a === 'dage') { s.dage = +v; R(); }
-    if (a === 'give') { s.given[v] = 1; tick('ki_mark'); R(); toast('Dicatat di Buku KIA digital.'); }
+    if (a === 'give') { s.given[v] = 2; tick('ki_mark'); R(); toast('Dicatat di Buku KIA digital.'); }
+    if (a === 'giveall') { const K = DATA.kia, age = s.age, all = [...K.imm.map((it, i) => [it, i + 1 < K.imm.length ? K.imm[i + 1].age : it.age + 2]), ...K.vita.map(it => [it, it.age + 6]), ...K.worm.map(it => [it, it.age + 6])];
+      let n = 0; all.forEach(([it]) => { if (!s.given[it.key] && age >= it.age) { s.given[it.key] = 2; n++; } });
+      if (n) { tick('ki_mark'); if (age === 19) tick('ki_all'); } R(); toast(n + ' catatan ditandai sudah.'); }
+    if (a === 'msall') { const band = [...new Set(DATA.dev.ms.map(m => m[0]))].filter(b => b <= s.dage).pop();
+      DATA.dev.ms.filter(m => m[0] === band && s.dev[m[2]] == null).forEach(m => { s.dev[m[2]] = true; }); tick('ki_dev'); R(); toast('Semua tahapan ditandai sudah bisa.'); }
     if (a === 'ms') { const [k, y] = v.split(':'); s.dev[k] = y === '1'; const band = [...new Set(DATA.dev.ms.map(m => m[0]))].filter(b => b <= s.dage).pop();
       if (Object.keys(DATA.dev.dom).some(dk => DATA.dev.ms.filter(m => m[0] === band && m[1] === dk).every(m => s.dev[m[2]] != null))) tick('ki_dev'); R(); }
     if (a === 'asi') { s.asi.today = v; tick('ki_asi'); R(); }
@@ -538,9 +557,9 @@ const STOPS = [
   hood: '<p>KEK: MUAC &lt; 23.5 cm. Anaemia: Hb &lt; 11 g/dL, severe &lt; 7. High: KEK with anaemia, severe anaemia, BP ≥ 140/90 or a danger sign in the last 3 days. Each missed K visit raises the level one step (two at most). Without MUAC or Hb the status is “Belum dicek”, never healthy.</p><p>The K1–K6 due weeks here are simplified for the tour. In NTT 28.0% of pregnant women had KEK in SKI 2023, against 16.9% nationally.</p>',
   ask: '<strong>Why include mothers in a stunting app?</strong>Stunting starts before birth. In NTT only 51.5% of pregnant women had six antenatal visits against 70.9% nationally.',
   shots: ['preg', 'supp', 'kader_reg'],
-  render() { const p = st.p; return `<div class="c" id="p-out"></div><div class="c"><h5>Ibu Maria Fanggidae</h5><label class="fld">Usia kehamilan: <span id="p-wv"></span><input id="p-wk" type="range" min="6" max="40" data-k="p.wk" value="${p.wk}"></label><div class="row"><label class="fld">LiLA (cm)<input id="p-muac" type="number" step="0.1" data-k="p.muac" value="${p.muac}"></label><label class="fld">Hb (g/dL)<input id="p-hb" type="number" step="0.1" data-k="p.hb" value="${p.hb}"></label></div><div class="row"><label class="fld">Sistolik<input id="p-sys" type="number" data-k="p.sys" value="${p.sys}"></label><label class="fld">Diastolik<input id="p-dia" type="number" data-k="p.dia" value="${p.dia}"></label></div><div class="sw"><span>Tanda bahaya dalam 3 hari</span>${tg(p.dang, 'dang')}</div></div>
-    <div class="c"><h5>Kunjungan hamil K1–K6</h5><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${p.k.map((x, i) => `<button type="button" data-a="k:${i}" style="border:0;border-radius:12px;min-height:46px;font-weight:800;background:${x ? '#5b4cdb' : '#f0eef8'};color:${x ? '#fff' : '#55597a'}">K${i + 1}</button>`).join('')}</div><p class="mut" id="p-kn"></p></div>
-    <div class="c"><h5>Tablet tambah darah</h5><div class="row"><div><div style="font-size:30px;font-weight:800"><span id="p-ttd">${p.ttd}</span> / 90</div><div class="gbar"><i id="p-tb" style="background:#e5484d;width:${p.ttd / 90 * 100}%"></i></div></div><button class="ab" style="flex:none;width:auto" type="button" data-a="ttd">+ Minum hari ini</button></div></div>`; },
+  render() { const p = st.p; return `<div class="c" id="p-out"></div><div class="c"><h5>Ibu Maria Fanggidae</h5><label class="fld">Usia kehamilan: <span id="p-wv"></span><input id="p-wk" type="range" min="6" max="40" data-k="p.wk" value="${p.wk}"></label><div class="row"><label class="fld">💪 Lingkar lengan atas, LiLA (cm)<input id="p-muac" type="number" step="0.1" data-k="p.muac" value="${p.muac}"><span class="hint">Di bawah 23,5 cm = kurang gizi (KEK)</span></label><label class="fld">🩸 Kadar darah, Hb (g/dL)<input id="p-hb" type="number" step="0.1" data-k="p.hb" value="${p.hb}"><span class="hint">Di bawah 11 = kurang darah (anemia)</span></label></div><div class="row"><label class="fld">Tekanan darah atas<input id="p-sys" type="number" data-k="p.sys" value="${p.sys}"></label><label class="fld">Tekanan darah bawah<input id="p-dia" type="number" data-k="p.dia" value="${p.dia}"></label></div><p class="hint">Contoh 120/80. 140/90 atau lebih = darah tinggi, berbahaya saat hamil.</p><div class="sw"><span>Tanda bahaya dalam 3 hari<br><span class="hint">misalnya perdarahan, ketuban pecah, kejang, gerakan bayi berkurang</span></span>${tg(p.dang, 'dang')}</div></div>
+    <div class="c"><h5>Periksa kehamilan ke-1 sampai ke-6 (K1–K6)</h5><p class="hint">Ketuk kunjungan yang sudah dilakukan. Minimal 6 kali periksa selama hamil.</p><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${p.k.map((x, i) => `<button type="button" data-a="k:${i}" style="border:0;border-radius:12px;min-height:46px;font-weight:800;background:${x ? '#5b4cdb' : '#f0eef8'};color:${x ? '#fff' : '#55597a'}">K${i + 1}</button>`).join('')}</div><p class="mut" id="p-kn"></p></div>
+    <div class="c"><h5>Tablet tambah darah</h5><p class="hint">Minum 1 tablet sehari, minimal 90 tablet selama hamil, untuk mencegah kurang darah.</p><div class="row"><div><div style="font-size:30px;font-weight:800"><span id="p-ttd">${p.ttd}</span> / 90</div><div class="gbar"><i id="p-tb" style="background:#e5484d;width:${p.ttd / 90 * 100}%"></i></div></div><button class="ab" style="flex:none;width:auto" type="button" data-a="ttd">+ Minum hari ini</button></div></div>`; },
   upd() { const p = st.p; ['muac', 'hb'].forEach(k => { if (p[k] === null) p[k] = ''; }); const o = motherLevel(p); $('p-wv').textContent = p.wk + ' minggu';
     if (o.kek) tick('p_kek'); if (o.lvl === 3 && o.kek && o.an) tick('p_high'); if (!o.kek && !o.an && o.lvl === 0 && done.p_high) tick('p_ok');
     $('p-kn').textContent = `${o.doneK} kunjungan tercatat, ${o.exp} seharusnya sudah pada minggu ${p.wk}${o.missed ? ` · ${o.missed} terlewat` : ''}. Jadwal disederhanakan untuk tur.`;
@@ -716,7 +735,7 @@ const SPOT = {
   sc_photo: ['[data-a="cam"]', () => { st.sc.ph = 'start'; }], sc_best: ['[data-a="find"]', () => scPrep('check')], sc_open: ['#sc-best', () => scPrep('results')],
   sc_log: ['[data-a="log"]', () => scPrep('cook')], sc_age: ['#app .seg', () => { if (!['check', 'results'].includes(st.sc.ph)) scPrep('check'); }],
   rc_age: ['#app .seg', () => { st.rc.open = null; }], rc_open: ['.rgrid', () => { st.rc.open = null; }], rc_ai: ['.rgrid', () => { st.rc.open = null; st.rc.age = 'all'; }],
-  ki_mark: ['#ki-imm', () => { st.ki.tab = 'kia'; }], ki_dev: ['#ki-motor', () => { st.ki.tab = 'dev'; }], ki_asi: ['#ki-asi', () => { st.ki.tab = 'asi'; }],
+  ki_mark: ['#ki-imm', () => { st.ki.tab = 'kia'; }], ki_all: ['#ki-bulk', () => { st.ki.tab = 'kia'; st.ki.age = 19; st.ki.given = { imm_0: 1, imm_1: 1, imm_2: 1, imm_3: 1, imm_4: 1 }; }], ki_dev: ['#ki-motor', () => { st.ki.tab = 'dev'; }], ki_asi: ['#ki-asi', () => { st.ki.tab = 'asi'; }],
   bp_plan: ['#bp-plan'], bp_born: ['#bp-birth'], bp_lbw: ['#bp-birth'],
   p_kek: ['label:has(#p-muac)'], p_high: ['#p-out'], p_ok: ['.c:has([data-a^="k:"])'], p_ttd: ['.c:has([data-a="ttd"])'],
   o_off: ['.sw:has([data-a="sig"])'], o_rep: ['.danger'], o_sync: ['.sw:has([data-a="sig"])'],
