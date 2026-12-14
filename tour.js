@@ -188,6 +188,20 @@ function motherLevel(p) {
   return { lvl, lab, reasons, sup, kek, an, missed, exp, doneK };
 }
 
+function stuntCard(haz, staff) {
+  const V = haz < -3 ? ['#c0392b', '#fdecea', 'Stunting berat (sangat pendek)', 'Tinggi anak jauh di bawah batas WHO untuk umurnya. Bawa ke Puskesmas agar petugas memastikan.']
+    : haz < -2 ? ['#d35400', '#fff1e6', 'Stunting (pendek)', 'Tinggi anak di bawah batas WHO untuk umurnya. Petugas kesehatan perlu memastikan.']
+    : haz < -1 ? ['#b7950b', '#fff9e0', 'Berisiko stunting', 'Tinggi anak masih normal, tetapi sudah dekat batas stunting.']
+    : ['#1f8a57', '#e9f7ef', 'Tidak stunting', 'Tinggi anak sesuai untuk umurnya.'];
+  const lo = -4, hi = 2, at = v => ((v - lo) / (hi - lo)) * 100, pos = at(Math.max(lo, Math.min(hi, haz)));
+  const band = (a, b, c) => `<i style="position:absolute;left:${at(a)}%;width:${at(b) - at(a)}%;top:0;bottom:0;background:${c}"></i>`;
+  return `<div class="c" id="m-stunt" style="background:${V[1]};border:1.5px solid ${V[0]}"><b class="mut" style="font-size:13px">📏 ${staff ? 'Apakah anak ini stunting?' : 'Apakah anak saya stunting?'}</b>
+    <div style="font-size:20px;font-weight:900;color:${V[0]};margin-top:4px">${V[2]}</div><p style="margin:4px 0 0">${V[3]}</p>
+    <div style="position:relative;margin-top:12px;height:12px;border-radius:6px;overflow:hidden;background:#2ecc71">${band(-4, -3, '#e74c3c')}${band(-3, -2, '#f39c12')}${band(-2, -1, '#f1c40f')}</div>
+    <div style="position:relative;height:14px"><i style="position:absolute;left:${pos}%;margin-left:-7px;top:-2px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:10px solid #1f2340"></i></div>
+    <div class="row" style="justify-content:space-between;font-size:11px" ><span class="mut">◀ Lebih pendek</span><span class="mut">Normal ▶</span></div>
+    <p class="mut" style="font-size:12px;margin:6px 0 0">Skor tinggi menurut umur (WHO): ${String(r2(haz)).replace('-', '−').replace('.', ',')} · stunting jika di bawah −2</p></div>`;
+}
 const STOPS = [
 /* 1 */ { id: 'roles', grp: 'Start', tab: 'none', at: 'Selamat datang', who: 'Everyone',
   title: 'One app, four roles', lead: 'Mothers, Kaders, health officers and doctors all use the same app. Each role sees only what it needs, and every view hands work to the next one: a mother measures, a Kader visits, an officer approves supplies, a doctor reviews.',
@@ -214,8 +228,8 @@ const STOPS = [
 },
 /* 3 */ { id: 'measure', grp: 'Family', tab: 'ibu:0', at: 'Catat pengukuran', who: 'Mother',
   title: 'Guided measurement and the WHO engine', lead: 'Four guided steps: lying or standing, a picture guide, the numbers, then a check before saving. The engine turns the numbers into WHO z-scores. The mother sees plain words; health workers see the z-scores.',
-  tasks: [['m_pos', 'Pick “Berdiri” for 19-month-old Adel and see the 0.7 cm correction'], ['m_guide', 'Tick all four checks in the picture guide'], ['m_stunt', 'Change the length so the result says “pendek”'], ['m_staff', 'Switch to the health-worker view to see HAZ, WAZ and WHZ']],
-  hood: '<p><code>z = ((y/M)^L − 1) / (L·S)</code> with the WHO 2006 LMS tables, restricted beyond ±3 SD for weight indicators. Length is used under 24 months, height from 24; a child measured in the wrong position is corrected by 0.7 cm.</p><p>Head circumference is optional, shown only to health workers; below −2 SD it is flagged and linked to the development checklist. This tour records it but does not score it.</p>',
+  tasks: [['m_pos', 'Pick “Berdiri” for 19-month-old Adel and see the 0.7 cm correction'], ['m_guide', 'Tick all four checks in the picture guide'], ['m_stunt', 'Change the length until the card “Apakah anak saya stunting?” says “Stunting (pendek)” (try 75 cm)'], ['m_staff', 'Switch to the health-worker view to see HAZ, WAZ and WHZ']],
+  hood: '<p><code>z = ((y/M)^L − 1) / (L·S)</code> with the WHO 2006 LMS tables, restricted beyond ±3 SD for weight indicators.</p><p>The first card answers “Is my child stunted?” from the height-for-age z-score: below −3 severe stunting, −3 to −2 stunting (the WHO and Kemenkes cut-offs), −2 to −1 at risk (the app’s own early warning, not an official category), otherwise not stunted. In the app it also says “at risk” when height gain is slowing or the model’s risk is high. Length is used under 24 months, height from 24; a child measured in the wrong position is corrected by 0.7 cm.</p><p>Head circumference is optional, shown only to health workers; below −2 SD it is flagged and linked to the development checklist. This tour records it but does not score it.</p>',
   ask: '<strong>How do you know the engine is right?</strong>Against 39,853 Jeneponto posyandu records it correlated at 0.988 with recorded HAZ and put 94.0% of children in the same category (mid-month age).',
   shots: ['measure', 'h4'],
   render() { const m = st.m, n = m.step;
@@ -235,6 +249,7 @@ const STOPS = [
     else if (z.haz < -1) { lv = 'medium'; word = 'Perlu perhatian'; say = 'Tinggi Adel sedikit di bawah rata-rata. Tambah satu kelompok makanan dan ukur lagi bulan depan.'; }
     if (z.haz < -2) tick('m_stunt'); if (m.staff) tick('m_staff');
     $('m-res').innerHTML = `<div class="c" style="background:#e9f7ef"><b style="color:#1f8a57">✓ Pengukuran tersimpan</b><div style="font-size:24px;font-weight:800">📏 ${r1(+m.h)} cm · ⚖️ ${r1(+m.w)} kg</div><span class="mut">Diukur oleh ${m.by === 'ibu' ? 'Ibu' : 'Kader'}</span></div>
+      ${stuntCard(z.haz, m.staff)}
       <div class="c">${nuri(`<b>${esc(word)}</b><br>${esc(say)}`)}<div style="margin-top:8px">${pill(lv, word)} ${listen(word + '. ' + say)}</div><p class="mut" style="margin:10px 0 0">Hasil ini bukan diagnosis medis.</p></div>
       <div class="c"><div class="sw"><span><b>Tampilan petugas</b><br><span class="mut">Ibu tidak melihat angka z</span></span>${tg(m.staff, 'staff', 'Tampilan petugas')}</div>${m.staff ? `<dl class="kv"><dt>TB/U (HAZ)</dt><dd>${r2(z.haz)}</dd><dt>BB/U (WAZ)</dt><dd>${r2(z.waz)}</dd><dt>BB/TB (WHZ)</dt><dd>${r2(z.whz)}</dd><dt>Panjang yang dipakai</dt><dd>${r1(z.hUsed)} cm${m.pos === 'standing' ? ' (+0,7)' : ''}</dd>${m.muac !== '' ? `<dt>LiLA</dt><dd>${r1(+m.muac)} cm${+m.muac < 12.5 ? ' · kurus' : ''}</dd>` : ''}${m.hc !== '' ? `<dt>Lingkar kepala</dt><dd>${r1(+m.hc)} cm</dd>` : ''}</dl>${m.hc !== '' ? '<p class="mut">Di aplikasi, z lingkar kepala di bawah −2 SD ditandai “kepala kecil untuk umurnya” dan ditautkan ke daftar perkembangan.</p>' : ''}` : ''}</div>`; },
   act(a, v) { const m = st.m;
