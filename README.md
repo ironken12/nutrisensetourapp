@@ -25,7 +25,7 @@ python3 -m http.server 8000
 | --- | --- |
 | Home | One-line pitch and the four users |
 | Story | A self-playing, cinematic walk through one child's case (about 2 minutes): the phone taps, drags and types by itself while a strip shows the case moving from the mother to the Kader, health office, doctor and locker. Space pauses, arrows step, Esc opens the current feature to try |
-| Demo | All 21 features in 67 steps, each with a spotlight in the phone and one thing to try |
+| Demo | All 21 features in 69 steps, each with a spotlight in the phone and one thing to try |
 | Quick | The 10 steps that matter most for judges, about 5 minutes |
 | Explore | Use any feature freely, with its details beside the phone |
 | All steps | Jump to any step, grouped by chapter |

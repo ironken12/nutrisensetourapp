@@ -68,7 +68,7 @@ const st = {
   f: { log: ['nasi', 'asi'] },
   sc: { ph: 'start', have: [], age: 12, open: null, photo: false },
   rc: { age: 'all', open: null },
-  ki: { tab: 'kia', age: 10, dage: 18, given: { imm_0: 1, imm_1: 1, imm_2: 1, imm_3: 1, imm_4: 1 }, dev: {}, asi: { today: null, feeds: 7, week: ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok'] } },
+  ki: { tab: 'kia', age: 10, dage: 18, sync: 0, given: { imm_0: 1, imm_1: 1, imm_2: 1, imm_3: 1, imm_4: 1 }, dev: {}, asi: { today: null, feeds: 7, week: ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok'] } },
   bp: { place: '', transport: '', companion: '', helper: '', donor: '', funding: '', saved: false, bn: '', sex: 'male', bw: 3.1, bl: 49.5, born: false },
   p: { wk: 24, muac: 22.8, hb: 10.4, sys: 110, dia: 70, k: [1, 1, 1, 0, 0, 0], dang: false, ttd: 34 },
   o: { on: true, q: [], sent: [], sheet: null, fu: [] },
@@ -76,7 +76,7 @@ const st = {
   d: { tab: 'map', dist: null, ok: false, route: 0 },
   dr: { as: 'dokter', lvl: 'high', why: '', saved: false },
   l: { code: String(100000 + Math.floor(Math.random() * 899999)), typed: '', open: false, err: false, until: (() => { const d = new Date(); d.setDate(d.getDate() + 3); return d; })() },
-  x: { sent: false, k: 'K4', w: 61.5, sys: 110, dia: 70, hb: 10.6, djj: 142 },
+  x: { sent: false, k: 'K4', w: 61.5, sys: 110, dia: 70, hb: 10.6, djj: 142, mode: 'anc', kid: 'budi', vax: 'PCV 3', immSent: false },
   c: { set: 4 }
 };
 let done = {}; try { done = JSON.parse(localStorage.getItem('ns-tour-done') || '{}'); } catch (e) { done = {}; }
@@ -498,8 +498,8 @@ const STOPS = [
 },
 /* 12 */ { id: 'kia', grp: 'Family', tab: 'ibu:0', at: 'Buku KIA digital', who: 'Mother',
   title: 'Buku KIA: immunisation, development and breastfeeding', lead: 'The paper Buku KIA, on the phone. Each immunisation, vitamin A capsule and deworming dose has its date and status, with one action. A simple milestone checklist per area comes with play ideas for the week, and for babies under 6 months a daily tick tracks exclusive breastfeeding.',
-  tasks: [['ki_mark', 'Mark a due immunisation as given'], ['ki_all', 'Set the age to 19 months and mark everything due in one tap'], ['ki_dev', 'Answer every milestone in one area'], ['ki_asi', 'Log today for a 3-month-old breastfed baby']],
-  hood: '<p>The schedule follows the Buku KIA 2020 (rev. 2023): HB0 at birth to Campak-Rubela 2 at 18 months, a blue vitamin A capsule at 6–11 months then a red one every 6 months, and deworming every 6 months from 12 months. An item is due in its window and overdue after it.</p><p>The development checklist is not a diagnostic test. If a skill is not there yet, the app suggests play and the KPSP check at the posyandu.</p>',
+  tasks: [['ki_mark', 'Mark a due immunisation as given'], ['ki_all', 'Set the age to 19 months and mark everything due in one tap'], ['ki_sync', 'Connect to the Puskesmas and let it send the vaccines by itself'], ['ki_dev', 'Answer every milestone in one area'], ['ki_asi', 'Log today for a 3-month-old breastfed baby']],
+  hood: '<p>The schedule follows the Buku KIA 2020 (rev. 2023): HB0 at birth to Campak-Rubela 2 at 18 months, a blue vitamin A capsule at 6–11 months then a red one every 6 months, and deworming every 6 months from 12 months. An item is due in its window and overdue after it.</p><p>With the mother’s consent, the Puskesmas system sends each vaccine as an HL7 FHIR <code>Immunization</code>, and the visit ticks itself once all its vaccines have arrived. One family code covers her pregnancy and all her children.</p><p>The development checklist is not a diagnostic test. If a skill is not there yet, the app suggests play and the KPSP check at the posyandu.</p>',
   ask: '<strong>Does it replace the paper book?</strong>No. The Buku KIA stays the family’s record; the app reminds and explains.',
   shots: [],
   render() {
@@ -509,14 +509,20 @@ const STOPS = [
       const age = s.age, open = [], row = (it, end, label, sub) => { const stt = s.given[it.key] ? 'done' : age >= end ? 'overdue' : age >= it.age ? 'due' : 'upcoming';
         const P = { done: ['p-low', 'Sudah'], due: ['p-med', 'Saatnya'], overdue: ['p-high', 'Terlambat'], upcoming: ['p-unk', 'Nanti'] }[stt];
         if (stt === 'due' || stt === 'overdue') open.push([it.key, label + ': ' + sub]);
-        const by = s.given[it.key] === 1 ? '<br><span class="hint">✓ dicatat Kader Martha di Posyandu</span>' : s.given[it.key] === 2 ? '<br><span class="hint">✓ dicatat Bunda</span>' : '';
+        const by = s.given[it.key] === 1 ? '<br><span class="hint">✓ dicatat Kader Martha di Posyandu</span>' : s.given[it.key] === 2 ? '<br><span class="hint">✓ dicatat Bunda</span>' : s.given[it.key] === 3 ? '<br><span class="hint" style="color:#2a6fd6">🏥 dari Puskesmas Baumata · otomatis</span>' : '';
         return `<div class="sw"><span><b>${esc(label)}</b><br><span class="mut">${esc(sub)}</span>${by}</span><span style="text-align:right"><span class="pill ${P[0]}">${P[1]}</span>${stt === 'due' || stt === 'overdue' ? `<br><button class="chip" type="button" data-a="give:${it.key}" style="margin:6px 0 0">Tandai sudah</button>` : ''}</span></div>`; };
       const imm = K.imm.map((it, i) => row(it, i + 1 < K.imm.length ? K.imm[i + 1].age : it.age + 2, `Umur ${it.age} bln`, it.vaccines.join(', ')));
       const vita = K.vita.filter(it => it.age <= age + 6).map(it => row(it, it.age + 6, `Vitamin A · ${it.age} bln`, it.dose === 'biru' ? 'kapsul biru' : 'kapsul merah'));
       const worm = K.worm.filter(it => it.age <= age + 6).map(it => row(it, it.age + 6, `Obat cacing · ${it.age} bln`, 'setiap 6 bulan'));
       const bulk = open.length >= 2 ? `<div class="c" id="ki-bulk" style="background:#edf4ff"><h5>✨ Tidak perlu isi satu per satu</h5><p style="margin:0 0 6px;font-size:14px">Apakah semua ini sudah diberikan sesuai jadwal? Cocokkan dengan Buku KIA kertas Bunda.</p><p class="hint">${open.map(o => '• ' + esc(o[1])).join('<br>')}</p><button class="ab" type="button" data-a="giveall">✓ Ya, tandai semua (${open.length})</button><p class="hint" style="margin:6px 0 0">Yang ternyata belum bisa dibatalkan satu per satu.</p></div>` : '';
+      const got = Object.values(s.given).includes(3);
+      const sync = s.sync === 0
+        ? `<div class="c" id="ki-sync" style="background:#edf4ff"><h5>🏥 Vaksin langsung dari Puskesmas</h5><p style="margin:0 0 6px;font-size:14px">Setelah anak diimunisasi, catatannya masuk sendiri ke Buku KIA ini. Bunda tidak perlu mencentang apa pun.</p><p class="hint" style="background:#fff;border-radius:10px;padding:8px">Saya setuju Puskesmas atau bidan mengirim catatan imunisasi anak-anak saya (Adel, Budi) ke NutriSense, juga untuk anak yang didaftarkan nanti. Hanya data vaksin. Bisa dimatikan kapan saja.</p><button class="ab" type="button" data-a="sync:1">Ya, sambungkan</button></div>`
+        : got
+          ? `<div class="c" id="ki-sync"><div class="row" style="justify-content:space-between"><span><b>✓ Vaksin masuk otomatis</b><br><span class="mut">Puskesmas Baumata · terakhir masuk hari ini</span></span><button class="chip" type="button" data-a="sync:0" style="flex:none">Matikan</button></div></div>`
+          : `<div class="c" id="ki-sync"><h5>🏥 Vaksin masuk otomatis <span class="pill p-low">Tersambung</span></h5><div class="row"><div style="flex:none;width:84px">${qrSvg(64).replace('class="qr"', 'class="qr" style="width:76px;height:76px;margin:0"')}</div><div><span class="mut">Kode keluarga</span><div style="font-size:22px;font-weight:800;letter-spacing:.08em">NS-7KQ2MP</div><span class="hint">Satu kode untuk Bunda dan semua anak, sama dengan kode periksa hamil.</span></div></div><button class="ab ghost" type="button" data-a="pkm">Coba: bidan memberi vaksin di Puskesmas</button></div>`;
       return `${tabs}<div class="c"><h5>Umur anak</h5>${seg([[3, '3 bln'], [10, '10 bln'], [19, '19 bln']], age, 'kage')}</div>
-        ${bulk}<p class="hint" style="margin:0 4px 12px">👩‍⚕️ Kader atau bidan juga bisa mencatat ini untuk Bunda saat Posyandu. Bunda cukup memeriksa.</p>
+        ${sync}${bulk}${s.sync ? '' : '<p class="hint" style="margin:0 4px 12px">👩‍⚕️ Kader atau bidan juga bisa mencatat ini untuk Bunda saat Posyandu. Bunda cukup memeriksa.</p>'}
         <div class="c" id="ki-imm"><h5>Imunisasi</h5>${imm.join('')}</div>${vita.length || worm.length ? `<div class="c"><h5>Vitamin A dan obat cacing</h5>${vita.join('')}${worm.join('')}</div>` : ''}<p class="mut">${esc(K.src)}</p>`;
     }
     if (s.tab === 'dev') {
@@ -541,6 +547,11 @@ const STOPS = [
   act(a, v) { const s = st.ki;
     if (a === 'tab') { s.tab = v; R(); } if (a === 'kage') { s.age = +v; R(); } if (a === 'dage') { s.dage = +v; R(); }
     if (a === 'give') { s.given[v] = 2; tick('ki_mark'); R(); toast('Dicatat di Buku KIA digital.'); }
+    if (a === 'sync') { s.sync = +v; R(); toast(+v ? 'Tersambung. Tunjukkan kode keluarga di meja imunisasi.' : 'Dimatikan. Catatan yang sudah masuk tetap ada.'); }
+    if (a === 'pkm') { const K = DATA.kia; let n = 0;
+      K.imm.forEach(it => { if (!s.given[it.key] && s.age >= it.age) { s.given[it.key] = 3; n++; } });
+      if (!n) { const nx = K.imm.find(it => !s.given[it.key]); if (nx) { s.given[nx.key] = 3; n = 1; } }
+      tick('ki_sync'); R(); toast(n ? 'Puskesmas mengirim vaksin (FHIR Immunization). Buku KIA terisi sendiri.' : 'Semua vaksin sudah lengkap.'); }
     if (a === 'giveall') { const K = DATA.kia, age = s.age, all = [...K.imm.map((it, i) => [it, i + 1 < K.imm.length ? K.imm[i + 1].age : it.age + 2]), ...K.vita.map(it => [it, it.age + 6]), ...K.worm.map(it => [it, it.age + 6])];
       let n = 0; all.forEach(([it]) => { if (!s.given[it.key] && age >= it.age) { s.given[it.key] = 2; n++; } });
       if (n) { tick('ki_mark'); if (age === 19) tick('ki_all'); } R(); toast(n + ' catatan ditandai sudah.'); }
@@ -689,21 +700,30 @@ const STOPS = [
     if (a === 'qr') { l.open = true; l.typed = l.code; tick('l_qr'); R(); toast('QR cocok. Pintu 4 terbuka.'); } if (a === 'reset') { l.open = false; l.typed = ''; R(); } }
 },
 /* 20 */ { id: 'fhir', grp: 'Logistics', tab: 'none', at: 'Portal Puskesmas (demo)', who: 'Midwife at the Puskesmas',
-  title: 'Puskesmas data exchange with HL7 FHIR', lead: 'A mother shows her code at the Puskesmas. The midwife records the antenatal visit in a portal, and it comes back into the mother’s app as a FHIR resource, so nobody types the same numbers twice.',
-  tasks: [['x_hb', 'Enter Hb below 11 g/dL in the portal'], ['x_send', 'Send the visit and see the FHIR resource and the mother’s app update']],
-  hood: '<p>HL7 FHIR is the standard behind SATUSEHAT. The prototype has a demonstration portal; a live SATUSEHAT link needs registration and terminology mapping, which the literature names as the main practical obstacles.</p><p>Codes shown here use LOINC for haemoglobin, blood pressure and fetal heart rate.</p>',
+  title: 'Puskesmas data exchange with HL7 FHIR', lead: 'A mother shows one family code at the Puskesmas. The midwife records the antenatal visit, or a child’s vaccine, in a portal, and it comes back into the family’s app as a FHIR resource, so nobody types the same numbers twice.',
+  tasks: [['x_hb', 'Enter Hb below 11 g/dL in the portal'], ['x_send', 'Send the visit and see the FHIR resource and the mother’s app update'], ['x_imm', 'Switch to child immunisation and send a vaccine with the same family code']],
+  hood: '<p>HL7 FHIR is the standard behind SATUSEHAT. The prototype has a demonstration portal; a live SATUSEHAT link needs registration and terminology mapping, which the literature names as the main practical obstacles.</p><p>Codes shown here use LOINC for haemoglobin, blood pressure and fetal heart rate. A vaccine is a FHIR <code>Immunization</code>; the child’s birth date on the Patient picks the child under the family code.</p>',
   ask: '<strong>Is this connected to SATUSEHAT?</strong>No. It is a demonstration in the same standard, so the step to SATUSEHAT is configuration and approval, not a redesign.',
   shots: ['fhir'],
   render() { const x = st.x; const res = { resourceType: 'Bundle', type: 'collection', entry: [
-      { resource: { resourceType: 'Encounter', status: 'finished', class: { code: 'AMB' }, type: [{ text: 'Kunjungan antenatal ' + x.k }], subject: { reference: 'Patient/NS-7Q4K' } } },
+      { resource: { resourceType: 'Encounter', status: 'finished', class: { code: 'AMB' }, type: [{ text: 'Kunjungan antenatal ' + x.k }], subject: { reference: 'Patient/NS-7KQ2MP' } } },
       { resource: { resourceType: 'Observation', status: 'final', code: { coding: [{ system: 'http://loinc.org', code: '718-7', display: 'Hemoglobin [Mass/volume] in Blood' }] }, valueQuantity: { value: +x.hb, unit: 'g/dL' } } },
       { resource: { resourceType: 'Observation', status: 'final', code: { coding: [{ system: 'http://loinc.org', code: '85354-9', display: 'Blood pressure panel' }] }, component: [{ code: { text: 'Sistolik' }, valueQuantity: { value: +x.sys, unit: 'mmHg' } }, { code: { text: 'Diastolik' }, valueQuantity: { value: +x.dia, unit: 'mmHg' } }] } },
       { resource: { resourceType: 'Observation', status: 'final', code: { coding: [{ system: 'http://loinc.org', code: '55283-6', display: 'Fetal heart rate' }] }, valueQuantity: { value: +x.djj, unit: '/min' } } }] };
-    return `<div class="c"><h5>Kode Ibu Maria</h5><div class="row"><div style="flex:none;width:96px">${qrSvg(74)}</div><div><div style="font-size:24px;font-weight:800;letter-spacing:.08em">NS-7Q4K</div><span class="mut">Ditunjukkan ibu di Puskesmas</span></div></div></div>
+    const head = `<div class="c"><h5>Kode keluarga Ibu Maria</h5><div class="row"><div style="flex:none;width:96px">${qrSvg(74).replace('class="qr"', 'class="qr" style="width:88px;height:88px;margin:0"')}</div><div><div style="font-size:24px;font-weight:800;letter-spacing:.08em">NS-7KQ2MP</div><span class="mut">Satu kode untuk kehamilan dan semua anak</span></div></div></div>${seg([['anc', 'Periksa hamil'], ['imm', 'Imunisasi anak']], x.mode, 'mode')}`;
+    if (x.mode === 'imm') { const kids = { budi: ['Budi', '2024-06-14', ['PCV 3', 'Campak-Rubela 2', 'DPT-HB-Hib lanjutan']], adel: ['Adel', '2025-04-22', ['Campak-Rubela 2', 'DPT-HB-Hib lanjutan']] }, k = kids[x.kid];
+      const imm = { resourceType: 'Bundle', type: 'collection', entry: [
+        { fullUrl: 'urn:uuid:p1', resource: { resourceType: 'Patient', identifier: [{ system: 'https://nutrisense.id/fhir/link-code', value: 'NS-7KQ2MP' }], name: [{ text: k[0] }], birthDate: k[1] } },
+        { resource: { resourceType: 'Immunization', id: 'SIMPUS-OSP-IMM-0412', status: 'completed', vaccineCode: { text: x.vax }, patient: { reference: 'urn:uuid:p1' }, occurrenceDateTime: new Date().toISOString().slice(0, 10), performer: [{ actor: { display: 'Bidan Ani' } }] } }] };
+      return `${head}<div class="c" style="background:#f6f8fb;margin-top:10px" id="x-imm"><h5>Puskesmas Oesapa · Bidan Ani</h5><p class="mut" style="margin:0 0 4px">Anak yang mana?</p>${seg([['budi', 'Budi · lahir 14 Jun 2024'], ['adel', 'Adel · lahir 22 Apr 2025']], x.kid, 'kid')}<p class="mut" style="margin:8px 0 4px">Vaksin yang diberikan</p>${seg(k[2].map(v => [v, v]), k[2].includes(x.vax) ? x.vax : k[2][0], 'vax')}<button class="ab" type="button" data-a="sendimm">Kirim ke Buku KIA</button></div>
+      ${x.immSent ? `<div class="c"><h5>Resource FHIR yang dikirim</h5><pre class="json">${esc(JSON.stringify(imm, null, 1))}</pre></div><div class="c" style="background:#e9f7ef"><b style="color:#1f8a57">Di Buku KIA ${esc(k[0])}</b><p style="margin:4px 0 0;font-size:14px">✓ ${esc(x.vax)} · <span style="color:#2a6fd6">🏥 dari Puskesmas Oesapa · otomatis</span>. Ibu Maria mendapat notifikasi; tidak ada yang mencentang.</p></div>` : ''}`; }
+    return `${head}
     <div class="c" style="background:#f6f8fb"><h5>Puskesmas Oesapa · Bidan Ani</h5>${seg([['K4', 'K4'], ['K5', 'K5'], ['K6', 'K6']], x.k, 'k')}<div class="row"><label class="fld">Berat (kg)<input id="x-w" type="number" step="0.1" data-k="x.w" value="${x.w}"></label><label class="fld">Hb (g/dL)<input id="x-hb" type="number" step="0.1" data-k="x.hb" value="${x.hb}"></label></div><div class="row"><label class="fld">Sistolik<input id="x-sys" type="number" data-k="x.sys" value="${x.sys}"></label><label class="fld">Diastolik<input id="x-dia" type="number" data-k="x.dia" value="${x.dia}"></label><label class="fld">DJJ<input id="x-djj" type="number" data-k="x.djj" value="${x.djj}"></label></div><button class="ab" type="button" data-a="send">Kirim ke NutriSense</button></div>
     ${x.sent ? `<div class="c"><h5>Resource FHIR yang dikirim</h5><pre class="json">${esc(JSON.stringify(res, null, 1))}</pre></div><div class="c" style="background:#e9f7ef"><b style="color:#1f8a57">Di aplikasi Ibu Maria</b><p style="margin:4px 0 0;font-size:14px">✓ ${esc(x.k)} tercatat dari Puskesmas Oesapa. Hb ${esc(x.hb)} g/dL${+x.hb < 11 ? ' · <b style="color:#c9343a">anemia: tablet tambah darah disiapkan</b>' : ''}. TD ${esc(x.sys)}/${esc(x.dia)}${+x.sys >= 140 || +x.dia >= 90 ? ' · <b style="color:#c9343a">tekanan darah tinggi</b>' : ''}.</p></div>` : ''}`; },
-  act(a, v) { const x = st.x; if (a === 'k') { x.k = v; R(); } if (a === 'send') { x.sent = true; if (+x.hb < 11) tick('x_hb'); tick('x_send'); R(); $('app').scrollTop = 99999; } },
-  onk() { st.x.sent = false; }
+  act(a, v) { const x = st.x; if (a === 'mode') { x.mode = v; R(); } if (a === 'kid') { x.kid = v; x.immSent = false; R(); } if (a === 'vax') { x.vax = v; x.immSent = false; R(); }
+    if (a === 'sendimm') { const opts = { budi: ['PCV 3', 'Campak-Rubela 2', 'DPT-HB-Hib lanjutan'], adel: ['Campak-Rubela 2', 'DPT-HB-Hib lanjutan'] }[x.kid]; if (!opts.includes(x.vax)) x.vax = opts[0]; x.immSent = true; tick('x_imm'); R(); $('app').scrollTop = 99999; }
+    if (a === 'k') { x.k = v; R(); } if (a === 'send') { x.sent = true; if (+x.hb < 11) tick('x_hb'); tick('x_send'); R(); $('app').scrollTop = 99999; } },
+  onk() { st.x.sent = false; st.x.immSent = false; }
 },
 /* 21 */ { id: 'impact', grp: 'Evidence', tab: 'none', at: 'Hasil simulasi', who: 'Thesis Section 5.3.7',
   title: 'Is it better than what posyandu do now?', lead: 'Not an app screen: this is the simulation from Section 5.3.7 on the same synthetic children. When records are correct NutriSense adds almost nothing. When records miss children, as NTT’s survey and routine figures suggest they do, it finds many more.',
@@ -735,7 +755,7 @@ const SPOT = {
   sc_photo: ['[data-a="cam"]', () => { st.sc.ph = 'start'; }], sc_best: ['[data-a="find"]', () => scPrep('check')], sc_open: ['#sc-best', () => scPrep('results')],
   sc_log: ['[data-a="log"]', () => scPrep('cook')], sc_age: ['#app .seg', () => { if (!['check', 'results'].includes(st.sc.ph)) scPrep('check'); }],
   rc_age: ['#app .seg', () => { st.rc.open = null; }], rc_open: ['.rgrid', () => { st.rc.open = null; }], rc_ai: ['.rgrid', () => { st.rc.open = null; st.rc.age = 'all'; }],
-  ki_mark: ['#ki-imm', () => { st.ki.tab = 'kia'; }], ki_all: ['#ki-bulk', () => { st.ki.tab = 'kia'; st.ki.age = 19; st.ki.given = { imm_0: 1, imm_1: 1, imm_2: 1, imm_3: 1, imm_4: 1 }; }], ki_dev: ['#ki-motor', () => { st.ki.tab = 'dev'; }], ki_asi: ['#ki-asi', () => { st.ki.tab = 'asi'; }],
+  ki_mark: ['#ki-imm', () => { st.ki.tab = 'kia'; }], ki_all: ['#ki-bulk', () => { st.ki.tab = 'kia'; st.ki.age = 19; st.ki.given = { imm_0: 1, imm_1: 1, imm_2: 1, imm_3: 1, imm_4: 1 }; }], ki_sync: ['#ki-sync', () => { st.ki.tab = 'kia'; st.ki.age = 10; }], ki_dev: ['#ki-motor', () => { st.ki.tab = 'dev'; }], ki_asi: ['#ki-asi', () => { st.ki.tab = 'asi'; }],
   bp_plan: ['#bp-plan'], bp_born: ['#bp-birth'], bp_lbw: ['#bp-birth'],
   p_kek: ['label:has(#p-muac)'], p_high: ['#p-out'], p_ok: ['.c:has([data-a^="k:"])'], p_ttd: ['.c:has([data-a="ttd"])'],
   o_off: ['.sw:has([data-a="sig"])'], o_rep: ['.danger'], o_sync: ['.sw:has([data-a="sig"])'],
@@ -744,7 +764,7 @@ const SPOT = {
   d_map: ['.heat', () => { st.d.tab = 'map'; }], d_ok: ['.c:has([data-a="ok"])', () => { st.d.tab = 'req'; }], d_model: ['#app .seg', () => { st.d.tab = 'map'; }],
   dr_kader: ['#app .seg'], dr_lower: ['.c:has(#dr-why)', () => { st.dr.as = 'dokter'; }], dr_save: ['.c:has(#dr-note)', () => { st.dr.as = 'dokter'; }],
   l_wrong: ['.pad'], l_code: ['.c:has(.pad)'], l_qr: ['[data-a="qr"]'],
-  x_hb: ['label:has(#x-hb)'], x_send: ['[data-a="send"]'],
+  x_hb: ['label:has(#x-hb)', () => { st.x.mode = 'anc'; }], x_send: ['[data-a="send"]', () => { st.x.mode = 'anc'; }], x_imm: ['#x-imm', () => { st.x.mode = 'imm'; }],
   c_ok: ['.c:has([data-a^="set:"])'], c_gap: ['.c:has([data-a^="set:"])']
 };
 function scPrep(ph) { const s = st.sc; if (!s.have.length) { s.have = [...STOPS.find(x => x.id === 'scan').PHOTO]; s.photo = true; } if (s.age < 6) s.age = 12;
